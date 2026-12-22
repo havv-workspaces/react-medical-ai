@@ -30,15 +30,21 @@ function load(): Promise<void> {
   return loading;
 }
 
+/** The widget on the page, if one has not answered yet. */
+let shown: string | undefined;
+
 /** One token; the widget shows only if Cloudflare wants an interaction. */
 export async function solve(container: HTMLElement, siteKey: string): Promise<string> {
   await load();
   const turnstile = window.turnstile;
   if (!turnstile) throw new ChatError("network");
+  // one that was given up on would stay in the box
+  if (shown !== undefined) turnstile.remove(shown);
+  shown = undefined;
   let widget: string | undefined;
   try {
     return await new Promise<string>((resolve, reject) => {
-      widget = turnstile.render(container, {
+      widget = shown = turnstile.render(container, {
         sitekey: siteKey,
         appearance: "interaction-only",
         callback: resolve,
@@ -46,6 +52,9 @@ export async function solve(container: HTMLElement, siteKey: string): Promise<st
       });
     });
   } finally {
-    if (widget !== undefined) turnstile.remove(widget);
+    if (widget !== undefined && widget === shown) {
+      shown = undefined;
+      turnstile.remove(widget);
+    }
   }
 }

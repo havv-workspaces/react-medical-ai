@@ -144,4 +144,30 @@ describe("chat state", () => {
     expect(api.feedback).toHaveBeenCalledTimes(1);
     expect(api.feedback).toHaveBeenCalledWith("viem-phoi", "useful");
   });
+
+  it("stops waiting when Turnstile never answers, and retry solves again", async () => {
+    vi.useFakeTimers();
+    try {
+      const { chat, solve } = setup();
+      solve.mockImplementationOnce(() => new Promise<string>(() => undefined));
+      const sent = chat.send("a");
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(chat.get().turns[0]?.error?.code).toBe("network");
+      await sent;
+      await chat.retry(chat.get().turns[0]!.id);
+      expect(solve).toHaveBeenCalledTimes(2);
+      expect(chat.get().turns[0]?.answer).toBeDefined();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("a vote after the session ran out opens a new one and is sent again", async () => {
+    const { chat, api, solve } = setup();
+    await chat.send("b", "pneumonia");
+    vi.mocked(api.feedback).mockRejectedValueOnce(new ChatError("session_required"));
+    await chat.vote(chat.get().turns[0]!.id, "useful");
+    expect([solve.mock.calls.length, vi.mocked(api.feedback).mock.calls.length]).toEqual([2, 2]);
+    expect(chat.get().turns[0]?.vote).toBe("useful");
+  });
 });

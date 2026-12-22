@@ -59,15 +59,18 @@ export function createChat({ api, solve }: { api: Api; solve: (siteKey: string) 
     set({ ...state, turns: state.turns.map((t) => (t.id === id ? change(t) : t)) });
 
   const open = () => {
-    session ??= (async () => {
+    if (session) return session;
+    const opening: Promise<void> = (async () => {
       config = await api.config();
       await api.openSession(await solve(config.siteKey));
       set({ ...state, quota: await api.quota() });
     })().catch((e: unknown) => {
-      session = undefined;
+      // an attempt that was given up on must not drop the one that came after it
+      if (session === opening) session = undefined;
       throw e;
     });
-    return session;
+    session = opening;
+    return opening;
   };
 
   const request = (turn: ChatTurn): ChatRequest => {
@@ -91,12 +94,19 @@ export function createChat({ api, solve }: { api: Api; solve: (siteKey: string) 
     const abort = new AbortController();
     pending = abort;
     let timedOut = false;
+    let opening = false;
     const timer = setTimeout(() => {
       timedOut = true;
+      // Turnstile or the session never answered: the next try starts over
+      if (opening) session = undefined;
       abort.abort();
     }, WAIT_MS);
     const once = async () => {
-      await open();
+      // open() takes no signal, so the wait for it has to end here
+      const gone = new Promise<never>((_, reject) => abort.signal.addEventListener("abort", () => reject(abort.signal.reason), { once: true }));
+      opening = true;
+      await Promise.race([open(), gone]);
+      opening = false;
       abort.signal.throwIfAborted();
       return api.ask(request(turn), (stage) => !abort.signal.aborted && patch(turn.id, (t) => ({ ...t, stage })), abort.signal);
     };
@@ -153,9 +163,17 @@ export function createChat({ api, solve }: { api: Api; solve: (siteKey: string) 
       if (!turn?.topicId || turn.vote) return;
       // marked before the request, so that two presses send one vote
       patch(id, (t) => ({ ...t, vote }));
-      try {
+      const { topicId } = turn;
+      const once = async () => {
         await open();
-        await api.feedback(turn.topicId, vote);
+        await api.feedback(topicId, vote);
+      };
+      try {
+        await once().catch((e: unknown) => {
+          if (!(e instanceof ChatError && e.code === "session_required")) throw e;
+          session = undefined;
+          return once();
+        });
       } catch {
         patch(id, ({ vote: _, ...t }) => t);
       }
