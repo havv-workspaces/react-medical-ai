@@ -1,0 +1,35 @@
+// What the screen shows. Every event names its job, so news from a superseded file changes nothing.
+import type { CxrErrorCode, CxrProgress, CxrResult } from "./cxr/types";
+
+export type State = { job: number; selected: number; overlay: boolean } & (
+  | { phase: "idle" }
+  | { phase: "working"; progress: CxrProgress }
+  | { phase: "done"; result: CxrResult }
+  | { phase: "error"; code: CxrErrorCode }
+);
+
+export type Action =
+  | { type: "start"; job: number }
+  | { type: "progress"; job: number; progress: CxrProgress }
+  | { type: "done"; job: number; result: CxrResult }
+  | { type: "failed"; job: number; code: CxrErrorCode }
+  | { type: "select"; index: number }
+  | { type: "overlay"; on: boolean };
+
+export const initialState: State = { job: 0, selected: 0, overlay: false, phase: "idle" };
+
+export function reducer(state: State, action: Action): State {
+  if (action.type === "select") return { ...state, selected: action.index };
+  if (action.type === "overlay") return { ...state, overlay: action.on };
+  if (action.type === "start") return { job: action.job, selected: 0, overlay: false, phase: "working", progress: { stage: "prepare" } };
+  if (action.job !== state.job) return state;
+  const base = { job: state.job, selected: state.selected, overlay: state.overlay };
+  if (action.type === "progress") return { ...base, phase: "working", progress: action.progress };
+  if (action.type === "failed") return { ...base, phase: "error", code: action.code };
+  const { scores } = action.result;
+  const highest = scores.reduce((best, s, i) => (s.score > scores[best]!.score ? i : best), 0);
+  return { ...base, selected: highest, phase: "done", result: action.result };
+}
+
+/** Trying the same file again only helps when the model, not the image, was the problem. */
+export const retryable = (code: CxrErrorCode): boolean => code === "model_unavailable" || code === "model_corrupt";
