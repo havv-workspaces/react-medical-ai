@@ -18,6 +18,11 @@ export function codeOf(e: unknown): CxrErrorCode {
   return CXR_ERROR_CODES.find((code) => code === message) ?? "inference_failed";
 }
 
+/** For a failure while the runtime and the model are being loaded: a download problem unless it says otherwise. */
+export function loadCodeOf(e: unknown): CxrErrorCode {
+  return e instanceof Error && e.message === "model_corrupt" ? "model_corrupt" : "model_unavailable";
+}
+
 export async function analyseImage(file: File, deps: RunDeps, onProgress: (p: CxrProgress) => void): Promise<CxrResult> {
   try {
     onProgress({ stage: "prepare" });

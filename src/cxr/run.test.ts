@@ -1,6 +1,6 @@
 import { SessionCache, type OrtLike, type SessionLike } from "@workspaces/shared/ml";
 import { describe, expect, it } from "vitest";
-import { analyseImage, type RunDeps } from "./run";
+import { analyseImage, type RunDeps, loadCodeOf } from "./run";
 
 const file = new File([new Uint8Array([0x89, 0x50])], "x.png");
 
@@ -76,5 +76,13 @@ describe("analyseImage", () => {
     await expect(analyseImage(file, d, () => undefined)).rejects.toThrow(/^model_unavailable$/);
     await expect(analyseImage(file, d, () => undefined)).resolves.toMatchObject({ backend: "wasm" });
     expect(calls).toBe(2);
+  });
+});
+
+describe("loadCodeOf", () => {
+  it("a failure while loading is a download problem, so the page offers a retry", () => {
+    expect(loadCodeOf(new TypeError("Failed to fetch dynamically imported module"))).toBe("model_unavailable");
+    expect(loadCodeOf(new Error("ai_assets_missing"))).toBe("model_unavailable");
+    expect(loadCodeOf(new Error("model_corrupt"))).toBe("model_corrupt");
   });
 });

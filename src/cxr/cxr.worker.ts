@@ -3,7 +3,7 @@
 // the browser pieces: decoding, the self-hosted ONNX Runtime, the verified model download and the wasm package.
 import { browserDeps, chooseRuntime, detectRuntimeEnv, loadModel, ortUrl, SessionCache, withGpuLock, type OrtLike, type Runtime } from "@workspaces/shared/ml";
 import init, { cxrMap, prepareCxr, scoreCxr } from "../../vendor/wasm/medical_ai_imgcore_wasm.js";
-import { analyseImage, codeOf } from "./run";
+import { analyseImage, codeOf, loadCodeOf } from "./run";
 import type { CxrProgress, CxrRequest, CxrResponse, CxrScore } from "./types";
 
 const MODEL_ID = "cxr-densenet121";
@@ -70,12 +70,15 @@ async function decode(file: File) {
 async function handle({ id, file, forceWasm }: CxrRequest): Promise<void> {
   report = (progress) => post({ id, type: "progress", progress });
   try {
-    engine ??= startEngine(forceWasm);
-    const { runtime, sessions } = await engine.catch((e: unknown) => {
-      engine = null; // the next file tries again
-      throw e;
+    // download, verify and build the session before the image is decoded
+    const { runtime, sessions } = await (async () => {
+      engine ??= startEngine(forceWasm);
+      const loaded = await engine;
+      await loaded.sessions.warm(MODEL_ID);
+      return loaded;
+    })().catch((e: unknown) => {
+      throw new Error(loadCodeOf(e));
     });
-    await sessions.warm(MODEL_ID); // download, verify and build the session before the image is decoded
     const result = await withGpuLock({ locks: navigator.locks, gpu: runtime.mode === "gpu", onWaiting: () => undefined }, () =>
       analyseImage(
         file,

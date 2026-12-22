@@ -34,6 +34,21 @@ function client() {
 }
 
 describe("createCxrClient", () => {
+  it("starts a fresh worker after a failed download: a failed import stays failed in the old one", async () => {
+    const { cxr, workers } = client();
+    for (const code of ["model_unavailable", "model_corrupt"] as const) {
+      const failed = cxr.analyse(file(PNG), () => undefined);
+      await tick();
+      const worker = workers.at(-1)!;
+      worker.answer({ id: worker.sent.at(-1)!.id, type: "error", code });
+      await expect(failed).rejects.toThrow(code);
+      expect(worker.terminated).toBe(true);
+    }
+    void cxr.analyse(file(PNG), () => undefined).catch(() => undefined);
+    await tick();
+    expect(workers).toHaveLength(3);
+  });
+
   it("checks_type_by_magic_bytes", async () => {
     const { cxr, workers } = client();
     await expect(cxr.analyse(file("%PDF-1.7 not an image", "scan.png"), () => undefined)).rejects.toThrow("unsupported_type");

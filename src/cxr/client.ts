@@ -51,7 +51,11 @@ export function createCxrClient(spawn: () => Worker, options: { forceWasm?: bool
       if (data.type === "progress") {
         if (current?.id === data.id) current.onProgress(data.progress);
       } else if (data.type === "done") settle(data.id)?.resolve(data.result);
-      else settle(data.id)?.reject(new Error(data.code));
+      else {
+        // a failed runtime import stays failed for the life of a worker: the next file gets a new one
+        if (data.code === "model_unavailable" || data.code === "model_corrupt") stop();
+        settle(data.id)?.reject(new Error(data.code));
+      }
     };
     w.onerror = () => {
       stop();
