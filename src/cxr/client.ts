@@ -1,0 +1,91 @@
+// The page's side of the inference worker. It refuses a wrong or oversized file before anything is decoded,
+// and only ever delivers the newest job: an older one is rejected with AbortError.
+import type { CxrErrorCode, CxrProgress, CxrRequest, CxrResponse, CxrResult } from "./types";
+
+export const MAX_FILE_BYTES = 30 * 1024 * 1024;
+
+interface Job {
+  id: number;
+  resolve: (r: CxrResult) => void;
+  reject: (e: Error) => void;
+  onProgress: (p: CxrProgress) => void;
+}
+
+/** PNG, JPEG or WebP by the first bytes; the file name is not trusted. */
+async function isSupportedImage(file: File): Promise<boolean> {
+  const head = new Uint8Array(await file.slice(0, 12).arrayBuffer());
+  const at = (offset: number, bytes: readonly number[]) => bytes.every((b, i) => head[offset + i] === b);
+  const png = at(0, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  const jpeg = at(0, [0xff, 0xd8, 0xff]);
+  const webp = at(0, [0x52, 0x49, 0x46, 0x46]) && at(8, [0x57, 0x45, 0x42, 0x50]);
+  return png || jpeg || webp;
+}
+
+async function refusal(file: File): Promise<CxrErrorCode | null> {
+  if (file.size > MAX_FILE_BYTES) return "file_too_large";
+  try {
+    return (await isSupportedImage(file)) ? null : "unsupported_type";
+  } catch {
+    return "corrupt";
+  }
+}
+
+export function createCxrClient(spawn: () => Worker, options: { forceWasm?: boolean } = {}) {
+  let worker: Worker | null = null;
+  let current: Job | null = null;
+  let jobs = 0;
+
+  const settle = (id: number): Job | null => {
+    if (current?.id !== id) return null;
+    const job = current;
+    current = null;
+    return job;
+  };
+  const stop = () => {
+    worker?.terminate();
+    worker = null;
+  };
+  const start = (): Worker => {
+    const w = spawn();
+    w.onmessage = ({ data }: MessageEvent<CxrResponse>) => {
+      if (data.type === "progress") {
+        if (current?.id === data.id) current.onProgress(data.progress);
+      } else if (data.type === "done") settle(data.id)?.resolve(data.result);
+      else settle(data.id)?.reject(new Error(data.code));
+    };
+    w.onerror = () => {
+      stop();
+      if (current) settle(current.id)?.reject(new Error("inference_failed"));
+    };
+    return w;
+  };
+
+  return {
+    analyse(file: File, onProgress: (p: CxrProgress) => void): Promise<CxrResult> {
+      current?.reject(new DOMException("superseded by a newer file", "AbortError"));
+      const id = ++jobs;
+      return new Promise((resolve, reject) => {
+        current = { id, resolve, reject, onProgress };
+        void refusal(file).then((code) => {
+          if (current?.id !== id) return;
+          if (code) return settle(id)?.reject(new Error(code));
+          try {
+            worker ??= start();
+            const request: CxrRequest = { id, file, forceWasm: options.forceWasm ?? false };
+            worker.postMessage(request);
+          } catch {
+            stop();
+            settle(id)?.reject(new Error("inference_failed"));
+          }
+        });
+      });
+    },
+    dispose() {
+      current?.reject(new DOMException("disposed", "AbortError"));
+      current = null;
+      stop();
+    },
+  };
+}
+
+export type CxrClient = ReturnType<typeof createCxrClient>;

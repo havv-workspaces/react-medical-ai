@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "note": "Pinned on-device models, checked by @workspaces/shared/tools/fetch-models.mjs. Sources and limits: MODELS.md in python-medical-ai.",
+  "models": [
+    {
+      "id": "cxr-densenet121",
+      "feature": "chest-xray",
+      "url": "https://github.com/havv-workspaces/python-medical-ai/releases/download/model-cxr-v1/cxr-densenet121.onnx",
+      "sha256": "226cd98910eb6247b6de7772931aba17be6c0160ad8c2a9fcf3bd522cc8d2a74",
+      "bytes": 14207497,
+      "license": { "spdx": "Apache-2.0", "source": "https://huggingface.co/torchxrayvision/densenet121-res224-all", "file": "licenses/cxr-densenet121.LICENSE" }
+    }
+  ]
+}
