@@ -8,7 +8,7 @@
     "node": ">=22.18"
   },
   "scripts": {
-    "shared:link": "node scripts/link-shared.mjs --name react-shared --target ../../shared",
+    "shared:link": "node scripts/link-shared.mjs --name react-shared --target ../../shared && node scripts/link-shared.mjs --name rust-medical-ai --target ../../../rust/apps/medical-ai && node scripts/gen-contracts.mjs",
     "wasm:copy": "node scripts/copy-wasm.mjs",
     "model:stage": "node scripts/stage-model.mjs",
     "models:fetch": "node node_modules/@workspaces/shared/tools/fetch-models.mjs",
@@ -17,7 +17,8 @@
     "build:e2e": "pnpm run shared:link && pnpm run wasm:copy && tsc --noEmit && vite build --mode e2e && pnpm run model:stage && pnpm run models:fetch",
     "preview": "vite preview",
     "test": "pnpm run shared:link && pnpm run wasm:copy && vitest run",
-    "e2e": "pnpm build:e2e && playwright test"
+    "e2e": "pnpm build:e2e && playwright test",
+    "e2e:chat": "pnpm build:e2e && playwright test -c playwright.chat.config.ts"
   },
   "dependencies": {
     "@fontsource-variable/figtree": "^5.3.0",
@@ -33,6 +34,7 @@
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.0",
+    "json-schema-to-typescript": "^16.0.0",
     "typescript": "^7.0.2",
     "vite": "8.4.1",
     "vitest": "^4.0.0"

@@ -1,0 +1,17 @@
+name = "medical-ai-web"
+main = "worker/index.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+# health questions are never logged
+[observability]
+enabled = false
+
+[assets]
+directory = "dist"
+binding = "ASSETS"
+run_worker_first = ["/api/*"]
+
+[[services]]
+binding = "GATEWAY"
+service = "medical-ai-gateway"

@@ -8,6 +8,8 @@
   }
   trustedTypes.createPolicy("default", {
     createScriptURL: function (url) {
+      // the one script from another origin: Turnstile, for the chat session
+      if (url === "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit") return url;
       var u;
       try {
         u = new URL(url, location.href);

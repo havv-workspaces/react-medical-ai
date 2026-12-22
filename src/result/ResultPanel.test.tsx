@@ -20,7 +20,7 @@ function result(values: Record<string, number> = {}): CxrResult {
 }
 
 const render = (r: CxrResult, lang: "vi" | "en" = "vi") =>
-  renderToStaticMarkup(<ResultPanel t={makeT(lang)} lang={lang} result={r} selected={0} onSelect={() => undefined} />);
+  renderToStaticMarkup(<ResultPanel t={makeT(lang)} lang={lang} result={r} selected={0} onSelect={() => undefined} onAsk={() => undefined} />);
 
 describe("ResultPanel", () => {
   it("sorts scores high to low and keeps the model index of each", () => {
@@ -58,6 +58,7 @@ describe("ResultPanel", () => {
     for (const text of ["cxr-densenet121", "226cd98910eb", "CPU (WebAssembly)", "Apache-2.0", "We have not evaluated this model independently.", "This model does not detect tuberculosis."]) {
       expect(html).toContain(text);
     }
-    expect(html).not.toContain("Ask about");
+    // the button that asks the chat about the selected finding
+    expect(html).toContain("Ask about &quot;Atelectasis&quot;");
   });
 });

@@ -1,0 +1,68 @@
+.chat-card {
+  margin-top: 16px;
+  padding: 16px;
+}
+
+.chat {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.chat__quota {
+  font-weight: 600;
+}
+
+.chat__turns {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.chat__question {
+  overflow-wrap: anywhere;
+}
+
+.chat__you {
+  font-weight: 700;
+}
+
+.answer__text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.answer__sources {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.answer__sources a {
+  color: var(--accent-text);
+}
+
+.chat__vote,
+.chat__suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.chat__form {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.chat__form textarea {
+  flex: 1;
+  min-width: 0;
+  padding: 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  background: var(--card);
+  color: var(--text);
+  font: inherit;
+  resize: vertical;
+}

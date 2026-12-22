@@ -1,7 +1,7 @@
-import { Card } from "@workspaces/shared";
+import { Button, Card } from "@workspaces/shared";
 import { useState } from "react";
 import type { CxrResult, CxrScore } from "../cxr/types";
-import type { Lang, Translate } from "../i18n";
+import { findingName, type Lang, type Translate } from "../i18n";
 import { ModelCard } from "./ModelCard";
 import { ScoreRow } from "./ScoreRow";
 
@@ -18,11 +18,13 @@ interface Props {
   result: CxrResult;
   selected: number;
   onSelect: (index: number) => void;
+  onAsk: (findingId: string) => void;
 }
 
-export function ResultPanel({ t, lang, result, selected, onSelect }: Props) {
+export function ResultPanel({ t, lang, result, selected, onSelect, onAsk }: Props) {
   const [all, setAll] = useState(false);
   const sorted = sortScores(result.scores);
+  const chosen = result.scores[selected]?.id;
   return (
     <Card className="results">
       <h2 className="results__title">{t("result.title")}</h2>
@@ -37,6 +39,7 @@ export function ResultPanel({ t, lang, result, selected, onSelect }: Props) {
         {t(all ? "result.less" : "result.all")}
       </button>
       <ModelCard t={t} lang={lang} result={result} />
+      {chosen && <Button onClick={() => onAsk(chosen)}>{t("chat.ask_about", { name: findingName(chosen, lang) })}</Button>}
     </Card>
   );
 }

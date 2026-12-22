@@ -1,6 +1,7 @@
 import { Button, useTheme, useToast } from "@workspaces/shared";
 import { registerServiceWorker } from "@workspaces/shared/sw";
-import { useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useReducer, useRef, useState } from "react";
+import type { AskRequest } from "./chat/ChatPanel";
 import { Disclaimer } from "./components/Disclaimer";
 import { DropZone } from "./components/DropZone";
 import { Header } from "./components/Header";
@@ -11,6 +12,9 @@ import { detectLang, findingName, makeT, saveLang, type Lang, type Translate } f
 import { InfluenceOverlay } from "./result/InfluenceOverlay";
 import { ResultPanel } from "./result/ResultPanel";
 import { initialState, reducer, retryable } from "./state";
+
+// its own chunk: the first paint does not wait for the chat
+const ChatPanel = lazy(() => import("./chat/ChatPanel").then((m) => ({ default: m.ChatPanel })));
 
 // one worker for the page's life (module level: StrictMode's double effects must not close it)
 let client: CxrClient | undefined;
@@ -31,6 +35,7 @@ export default function App() {
   const [state, dispatch] = useReducer(reducer, initialState);
   const [image, setImage] = useState<{ file: File; url: string } | null>(null);
   const toast = useToast();
+  const [asked, setAsked] = useState<AskRequest | null>(null);
   const jobs = useRef(0);
   const t = useMemo(() => makeT(lang), [lang]);
   const tRef = useRef(t);
@@ -65,6 +70,7 @@ export default function App() {
 
   const result = state.phase === "done" ? state.result : null;
   const showImage = image && (state.phase === "working" || result);
+  const onAsk = (findingId: string) => setAsked((last) => ({ findingId, n: (last?.n ?? 0) + 1 }));
   return (
     <div className="app">
       <Header t={t} lang={lang} theme={theme} onLang={onLang} onTheme={setTheme} />
@@ -98,9 +104,12 @@ export default function App() {
                 </figcaption>
               )}
             </figure>
-            {result && <ResultPanel key={result.at} t={t} lang={lang} result={result} selected={state.selected} onSelect={(index) => dispatch({ type: "select", index })} />}
+            {result && <ResultPanel key={result.at} t={t} lang={lang} result={result} selected={state.selected} onSelect={(index) => dispatch({ type: "select", index })} onAsk={onAsk} />}
           </div>
         )}
+        <Suspense fallback={null}>
+          <ChatPanel t={t} lang={lang} findingId={result?.scores[state.selected]?.id} request={asked} />
+        </Suspense>
       </main>
     </div>
   );

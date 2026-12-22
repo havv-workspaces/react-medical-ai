@@ -12,6 +12,8 @@ const externalBase = process.env.PLAYWRIGHT_BASE_URL?.trim() || undefined;
 export default defineConfig({
   testDir: "e2e",
   testMatch: "**/*.spec.ts",
+  // needs the four Workers: playwright.chat.config.ts
+  testIgnore: "chat.spec.ts",
   fullyParallel: true,
   retries: ci ? 2 : 0,
   workers: ci ? 2 : undefined,
