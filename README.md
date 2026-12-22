@@ -3,6 +3,10 @@
 Drop a chest X-ray and see 18 model scores and an influence map, computed on your own device. The image is not sent
 anywhere.
 
+A chatbot answers questions about lung and heart findings, in Vietnamese, with its sources. The server gets your question,
+the last two exchanges, the name of the finding if you press "Ask about", and your useful/not useful votes. No login; the server
+does not log questions or answers.
+
 **For research and learning only. Not a substitute for a doctor.** The model does not detect tuberculosis and has not
 been evaluated by us on an outside test set. A score is not the probability of disease.
 
@@ -30,8 +34,16 @@ pnpm preview        # http://localhost:4210
 pnpm test
 pnpm exec tsc --noEmit
 pnpm e2e            # builds in e2e mode, then Playwright on Microsoft Edge
+pnpm e2e:chat       # the chat against the four Workers, on port 8817
 ```
 
-Run `pnpm test` and `pnpm e2e` one after the other: both rewrite `vendor/wasm`.
+Run these one after the other: they rewrite `vendor/wasm`.
+
+## Chat
+
+`pnpm preview` has no server, so the chat cannot connect there. To try it, build, then run
+`node scripts/chat-stack.mjs` and open http://localhost:8817: the four Workers with a **fake** model and **fake**
+retrieval. It needs wrangler 4.171.0 installed globally, `worker-build` 0.9.0 and network access (Turnstile's test
+keys). Limits and what has not been verified: the README of `rust/apps/medical-ai`.
 
 Numbers: [docs/benchmarks.md](docs/benchmarks.md). Data: [DATA.md](DATA.md). Code: MIT. Weights: Apache-2.0.
