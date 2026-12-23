@@ -1,0 +1,226 @@
+// The CT and MRI section. Its own chunk: an X-ray visit never fetches it, the viewer or the converter.
+import { filesFromDataTransfer } from "@niivue/dcm2niix";
+import { Button } from "@workspaces/shared";
+import { Monitor, RotateCcw, TriangleAlert } from "lucide-react";
+import { useEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from "react";
+import type { Lang, Translate } from "../i18n";
+import "./ct.css";
+import { CtControls } from "./CtControls";
+import { CtEmpty, Samples } from "./CtEmpty";
+import { CtFail } from "./CtFail";
+import { CtStage } from "./CtStage";
+import { createCtLoader } from "./load";
+import type { Sample } from "./samples";
+import { max3dTexture } from "./scene";
+import { SeriesPicker } from "./SeriesPicker";
+import { initialCt, reducer } from "./state";
+import { CT_ERROR_CODES, PLANES_COMPUTER, SMALL, type Limits, type SeriesChoice, type Step, type Volume } from "./types";
+
+function useMedia(query: string): boolean {
+  return useSyncExternalStore(
+    (changed) => {
+      const media = matchMedia(query);
+      media.addEventListener("change", changed);
+      return () => media.removeEventListener("change", changed);
+    },
+    () => matchMedia(query).matches,
+    () => false,
+  );
+}
+
+type Result = { type: "choose"; series: SeriesChoice[] } | { type: "volume"; volume: Volume; sample?: Sample };
+
+interface Props {
+  t: Translate;
+  lang: Lang;
+  /** A scan is on screen, or no longer: Mun keeps quiet over it. */
+  onViewing(viewing: boolean): void;
+}
+
+export default function CtPage({ t, lang, onViewing }: Props) {
+  /** A touch device opens the samples only: no files of the visitor's own. */
+  const phone = useMedia("(pointer: coarse)");
+  const narrow = useMedia("(max-width: 799px)");
+  const [state, dispatch] = useReducer(reducer, initialCt);
+  const [loader] = useState(() => createCtLoader());
+  const texture = useMemo(max3dTexture, []);
+  const jobs = useRef(0);
+  /** The last thing asked for, to try again. */
+  const again = useRef<() => void>(() => undefined);
+  const stage = useRef<HTMLDivElement>(null);
+  const [dragging, setDragging] = useState(false);
+  // leaving the section ends the work in hand
+  useEffect(() => () => loader.cancel(), [loader]);
+
+  function begin(first: Step["step"], repeat: () => void, work: (limits: Limits, on: (s: Step) => void) => Promise<Result>) {
+    again.current = repeat;
+    const job = ++jobs.current;
+    dispatch({ type: "start", job, step: first });
+    // the button that was pressed is about to be replaced: keep the keyboard in the viewer
+    if (document.activeElement !== document.body) stage.current?.focus({ preventScroll: true });
+    if (texture === null) return dispatch({ type: "failed", job, code: "ct_no_webgl" });
+    const limits: Limits = { voxels: phone ? SMALL : PLANES_COMPUTER, axis: texture };
+    work(limits, (step) => dispatch({ type: "step", job, step })).then(
+      (result) => {
+        if (result.type === "choose") dispatch({ type: "choose", job, series: result.series });
+        else dispatch({ type: "ready", job, volume: result.volume, sample: result.sample, narrow });
+      },
+      (e: unknown) => {
+        if (e instanceof DOMException && e.name === "AbortError") return;
+        dispatch({ type: "failed", job, code: CT_ERROR_CODES.find((c) => e instanceof Error && e.message === c) ?? "ct_corrupt" });
+      },
+    );
+  }
+
+  const openFiles = (files: File[]) => begin("list", () => openFiles(files), (limits, on) => loader.open(files, limits, on));
+  const pick = (crc: string) => begin("convert", () => pick(crc), async (limits, on) => ({ type: "volume", volume: await loader.pick(crc, limits, on) }));
+  const openSample = (sample: Sample) =>
+    begin(
+      "download",
+      () => openSample(sample),
+      async (limits, on) => ({ type: "volume", volume: await loader.sample(phone ? sample.asset.phone : sample.asset.computer, limits, on), sample }),
+    );
+  const reset = () => {
+    loader.cancel();
+    dispatch({ type: "reset", job: ++jobs.current });
+    stage.current?.focus({ preventScroll: true });
+  };
+
+  const open = useRef(openFiles);
+  open.current = openFiles;
+  // a drop anywhere on the page, folders included
+  useEffect(() => {
+    let depth = 0;
+    const files = (e: DragEvent) => !!e.dataTransfer?.types.includes("Files");
+    const enter = (e: DragEvent) => {
+      if (!files(e)) return;
+      e.preventDefault();
+      depth++;
+      if (!phone) setDragging(true);
+    };
+    const over = (e: DragEvent) => files(e) && e.preventDefault();
+    const leave = (e: DragEvent) => {
+      if (files(e) && (depth = Math.max(0, depth - 1)) === 0) setDragging(false);
+    };
+    const drop = (e: DragEvent) => {
+      if (!files(e)) return;
+      e.preventDefault();
+      depth = 0;
+      setDragging(false);
+      if (phone) return;
+      // both must be read now, while the event is being handled
+      const plain = Array.from(e.dataTransfer!.files);
+      void filesFromDataTransfer(e.dataTransfer!.items).then((walked) => {
+        const list = walked.length ? walked : plain;
+        if (list.length) open.current(list);
+      });
+    };
+    window.addEventListener("dragenter", enter);
+    window.addEventListener("dragover", over);
+    window.addEventListener("dragleave", leave);
+    window.addEventListener("drop", drop);
+    return () => {
+      window.removeEventListener("dragenter", enter);
+      window.removeEventListener("dragover", over);
+      window.removeEventListener("dragleave", leave);
+      window.removeEventListener("drop", drop);
+    };
+  }, [phone]);
+
+  const volume = state.phase === "ready" ? state.volume : null;
+  useEffect(() => {
+    onViewing(volume !== null);
+    return () => onViewing(false);
+  }, [volume, onViewing]);
+  useEffect(() => {
+    if (volume) stage.current?.querySelector<HTMLElement>(".ct-host")?.focus({ preventScroll: true });
+  }, [volume]);
+
+  const progress = (step: Step) => t(`ct.step.${step.step}`) + (step.fraction === undefined ? "" : ` ${Math.floor(step.fraction * 100)}%`);
+  // for screen readers: every tenth is enough
+  const spoken = (step: Step) => t(`ct.step.${step.step}`) + (step.fraction === undefined ? "" : ` ${Math.floor(step.fraction * 10) * 10}%`);
+  // a window narrowed while "all four" was chosen
+  const controls = state.phase === "ready" ? { ...state.controls, view: narrow && state.controls.view === "all" ? ("axial" as const) : state.controls.view } : null;
+
+  return (
+    <div className="bench">
+      <div className="film">
+        <div ref={stage} className="stage ct-stage" tabIndex={-1} data-drag={dragging}>
+          {state.phase === "idle" && <CtEmpty t={t} phone={phone} onFiles={openFiles} onSample={openSample} />}
+          {state.phase === "loading" && (
+            <div className="ct-center">
+              {/* the status line below says the same to screen readers */}
+              <b aria-hidden="true">{progress(state.step)}</b>
+              <div className="bar" aria-hidden="true" data-busy={state.step.fraction === undefined}>
+                <span style={state.step.fraction === undefined ? undefined : { width: `${state.step.fraction * 100}%` }} />
+              </div>
+              <Button onClick={reset}>{t("ct.cancel")}</Button>
+            </div>
+          )}
+          {state.phase === "choose" && <SeriesPicker t={t} series={state.series} onPick={pick} onCancel={reset} />}
+          {state.phase === "error" && <CtFail t={t} code={state.code} onRetry={() => again.current()} onAnother={reset} />}
+          {state.phase === "lost" && (
+            <div className="fail">
+              <p role="alert">
+                <TriangleAlert size={24} aria-hidden="true" />
+                <span>{t("ct.lost")}</span>
+              </p>
+              <div>
+                <Button variant="primary" onClick={() => dispatch({ type: "redraw" })}>
+                  <RotateCcw size={18} aria-hidden="true" /> {t("ct.redraw")}
+                </Button>
+              </div>
+            </div>
+          )}
+          {state.phase === "ready" && controls && (
+            <CtStage
+              t={t}
+              volume={state.volume}
+              view={controls.view}
+              win={controls.win}
+              look={controls.look}
+              turn={controls.turn}
+              cut={controls.cut}
+              slices={controls.slices}
+              onSlices={(slices) => dispatch({ type: "set", patch: { slices } })}
+              onTurn={(turn) => dispatch({ type: "set", patch: { turn } })}
+              onLost={() => dispatch({ type: "lost" })}
+            />
+          )}
+          {dragging && <div className="dragmsg">{t("drop.active")}</div>}
+        </div>
+        <p className="sr-only" role="status">
+          {state.phase === "loading" && spoken(state.step)}
+        </p>
+        <p className="local">
+          <Monitor size={20} aria-hidden="true" />
+          <span>{t("local_only")}</span>
+        </p>
+      </div>
+      <section className="ct-side">
+        {state.phase === "ready" && controls ? (
+          <CtControls
+            t={t}
+            lang={lang}
+            volume={state.volume}
+            controls={controls}
+            narrow={narrow}
+            sample={state.sample}
+            onChange={(patch) => dispatch({ type: "set", patch })}
+            onAnother={reset}
+          />
+        ) : (
+          <>
+            {state.phase === "idle" && !phone && (
+              <>
+                <h2>{t("ct.samples")}</h2>
+                <Samples t={t} onSample={openSample} />
+              </>
+            )}
+            <p className="ct-note">{t("ct.no_ai")}</p>
+          </>
+        )}
+      </section>
+    </div>
+  );
+}

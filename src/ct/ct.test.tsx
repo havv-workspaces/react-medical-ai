@@ -1,0 +1,90 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import { makeT } from "../i18n";
+import { CtControls } from "./CtControls";
+import { CtEmpty } from "./CtEmpty";
+import { CtFail } from "./CtFail";
+import { SAMPLES } from "./samples";
+import { SeriesPicker } from "./SeriesPicker";
+import { startControls } from "./state";
+import type { Volume } from "./types";
+
+const t = makeT("vi");
+const nothing = () => undefined;
+const volume = (kind: "ct" | "mr", notices: Volume["notices"] = []): Volume => ({ planes: new ArrayBuffer(0), solid: new ArrayBuffer(0), kind, original: [512, 512, 480], shown: [512, 512, 240], notices, range: { level: 0.5, width: 1 } });
+const controls = (v: Volume, over: { sample?: (typeof SAMPLES)[number]; narrow?: boolean } = {}) =>
+  renderToStaticMarkup(<CtControls t={t} lang="vi" volume={v} controls={{ ...startControls(v, !!over.narrow), slices: { sagittal: { slice: 3, count: 64 }, coronal: { slice: 4, count: 64 }, axial: { slice: 5, count: 24 } } }} narrow={!!over.narrow} sample={over.sample} onChange={nothing} onAnother={nothing} />);
+
+describe("the empty page", () => {
+  it("on a computer takes a folder or files", () => {
+    const html = renderToStaticMarkup(<CtEmpty t={t} phone={false} onFiles={nothing} onSample={nothing} />);
+    expect(html.match(/type="file"/g)).toHaveLength(2);
+    expect(html).toContain('webkitdirectory=""');
+    expect(html).toContain('accept=".zip,.nii,.gz,.dcm"');
+    expect(html).toContain(t("ct.drop"));
+  });
+
+  it("on a phone offers the two samples and no file input", () => {
+    const html = renderToStaticMarkup(<CtEmpty t={t} phone onFiles={nothing} onSample={nothing} />);
+    expect(html).not.toContain('type="file"');
+    expect(html).toContain(t("ct.phone"));
+    for (const sample of SAMPLES) expect(html).toContain(t(`ct.sample.${sample.id}`));
+  });
+});
+
+describe("the controls", () => {
+  it("of a CT offer two looks, three windows and the slices", () => {
+    const html = controls(volume("ct"));
+    for (const key of ["ct.look.lung", "ct.look.bone", "ct.window.lung", "ct.window.soft", "ct.window.bone", "ct.view.all", "ct.sides"] as const) expect(html).toContain(t(key));
+    expect(html).not.toContain(t("ct.look.surface"));
+    expect(html).toContain('max="24"');
+    expect(html).toContain("5 / 24");
+    expect(html).toMatch(/min="-1200" max="1200"/);
+    expect(html).toMatch(/min="1" max="3000"/);
+  });
+
+  it("of a MRI offer the surface and its own values", () => {
+    const html = controls(volume("mr"));
+    expect(html).toContain(t("ct.look.surface"));
+    expect(html).not.toContain(t("ct.window.soft"));
+    expect(html).not.toContain(t("ct.look.bone"));
+    expect(html).toContain(t("ct.level"));
+    expect(html).not.toMatch(/max="3000"/);
+  });
+
+  it("do not offer all four on a narrow screen", () => {
+    expect(controls(volume("ct"), { narrow: true })).not.toContain(t("ct.view.all"));
+  });
+
+  it("say what was done to the picture", () => {
+    const html = controls(volume("ct", ["reduced", "no_orientation", "incomplete", "first_frame"]));
+    expect(html).toContain("512 x 512 x 480");
+    expect(html).toContain("512 x 512 x 240");
+    for (const key of ["ct.notice.no_orientation", "ct.notice.incomplete", "ct.notice.first_frame"] as const) expect(html).toContain(t(key));
+  });
+
+  it("credit a sample, and only a sample", () => {
+    const sample = SAMPLES[0]!;
+    const html = controls(volume("ct"), { sample });
+    expect(html).toContain(sample.credit);
+    expect(html).toContain(`href="${sample.source}"`);
+    expect(html).toContain(sample.licence);
+    expect(html).toContain(t("ct.modified"));
+    expect(controls(volume("ct"))).not.toContain(t("ct.modified"));
+  });
+});
+
+describe("messages", () => {
+  it("name a series by its kind and size only", () => {
+    const html = renderToStaticMarkup(<SeriesPicker t={t} series={[{ crc: "987654", kind: "MR", images: 12, rows: 256, columns: 192 }]} onPick={nothing} onCancel={nothing} />);
+    expect(html).toContain("MR, 12 ảnh, 192 x 256");
+    expect(html).not.toContain("987654");
+  });
+
+  it("offer to try again only when a download failed", () => {
+    const fail = (code: "ct_corrupt" | "ct_sample_unavailable") => renderToStaticMarkup(<CtFail t={t} code={code} onRetry={nothing} onAnother={nothing} />);
+    expect(fail("ct_sample_unavailable")).toContain(t("retry"));
+    expect(fail("ct_corrupt")).not.toContain(t("retry"));
+    expect(fail("ct_corrupt")).toContain('role="alert"');
+  });
+});

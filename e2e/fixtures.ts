@@ -95,3 +95,8 @@ export function dicomExport(name: string): Buffer {
 export async function chooseDicom(page: Page, name: string, buffer: Buffer): Promise<void> {
   await page.getByTestId("file-input").setInputFiles({ name, mimeType: "application/dicom", buffer });
 }
+
+const ctDir = fileURLToPath(new URL("ct/", import.meta.url));
+
+/** A synthetic scan of e2e/ct/make.py. */
+export const scan = (name: string): Buffer => readFileSync(`${ctDir}${name}`);

@@ -24,6 +24,8 @@ interface Props {
   errorCode?: CxrErrorCode;
   /** The finding selected in the results, if any: it picks the suggested questions. */
   findingId: string | undefined;
+  /** The CT and MRI section is shown. */
+  ct?: boolean;
   /** Tests pass their own. */
   chat?: Chat;
 }
@@ -42,7 +44,7 @@ function usePhone(): boolean {
   );
 }
 
-export function ChatPanel({ t, lang, phase, errorCode, findingId, chat: given }: Props) {
+export function ChatPanel({ t, lang, phase, errorCode, findingId, ct, chat: given }: Props) {
   const widget = useRef<HTMLDivElement>(null);
   const [chat] = useState(
     () =>
@@ -189,12 +191,12 @@ export function ChatPanel({ t, lang, phase, errorCode, findingId, chat: given }:
   // the box follows Mun in the document, so Tab goes from Mun into it
   return (
     <>
-      <Mun t={t} view={mun} name={name} open={open} phone={phone} buttonRef={button} onToggle={toggle} />
+      <Mun t={t} view={mun} name={name} ct={ct} open={open} phone={phone} buttonRef={button} onToggle={toggle} />
       {phone ? (
         <Sheet className="mun-sheet" open={open} onClose={close} title={t("chat.title")} closeLabel={t("chat.close")}>
           <span className="mun-perch">
             <MunFigure state={mun.state} blink={mun.blink} />
-            <MunBubble t={t} view={mun} name={name} />
+            <MunBubble t={t} view={mun} name={name} ct={ct} />
           </span>
           {body}
         </Sheet>

@@ -5,7 +5,7 @@
   --stage-text: #f1f5f9;
   --stage-muted: #a8b3c5;
   --stage-focus: #7dd3fc;
-  --stage-h: clamp(400px, calc(100dvh - 332px), 820px);
+  --stage-h: clamp(400px, calc(100dvh - 382px), 820px);
   position: relative;
   display: grid;
   grid-template: 100% / 100%;
@@ -356,7 +356,7 @@
 
 /* The question about an opened DICOM film: under the picture, which is shortened so both answers show */
 .stage:has(~ .confirm) {
-  --stage-h: clamp(340px, calc(100dvh - 440px), 760px);
+  --stage-h: clamp(340px, calc(100dvh - 490px), 760px);
 }
 
 .confirm {
@@ -406,7 +406,7 @@
 
 @media (max-width: 799px) {
   .stage:has(~ .confirm) {
-    --stage-h: min(36dvh, 340px);
+    --stage-h: min(calc(36dvh - 64px), 340px);
   }
 
   .confirm h2 {

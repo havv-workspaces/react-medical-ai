@@ -186,8 +186,9 @@ export function useMun({ phase, errorCode, turns, open, phone, panel }: Props): 
   const viewport = () => ({ w: document.documentElement.clientWidth, h: window.innerHeight });
   const size = () => ({ w: root.current?.offsetWidth ?? 0, h: root.current?.offsetHeight ?? 0 });
   const topEdge = () => {
-    const notice = document.querySelector(".notice");
-    return notice ? Math.round(notice.getBoundingClientRect().bottom + window.scrollY) + 12 : 12;
+    // the lowest of the bands above the page's controls: the section switch, else the notice
+    const band = document.querySelector(".mode") ?? document.querySelector(".notice");
+    return band ? Math.round(band.getBoundingClientRect().bottom + window.scrollY) + 12 : 12;
   };
 
   useLayoutEffect(() => {

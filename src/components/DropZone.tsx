@@ -6,6 +6,8 @@ import "./Stage.css";
 interface Props {
   t: Translate;
   onFile: (file: File) => void;
+  /** False while another section is shown: drops are still cancelled, nothing is taken. */
+  active?: boolean;
   /** Lets a button outside the stage open the file picker, or hand the focus to the stage. */
   ref?: Ref<{ pick(): void; focus(): void }>;
   /** What the stage shows once a file was chosen; without it, the invitation to choose one. */
@@ -15,12 +17,14 @@ interface Props {
 const ACCEPT = "image/png,image/jpeg,image/webp,.dcm,.dicom,application/dicom";
 const hasFiles = (e: DragEvent): boolean => Array.from(e.dataTransfer?.types ?? []).includes("Files");
 
-export function DropZone({ t, onFile, ref, children }: Props) {
+export function DropZone({ t, onFile, active = true, ref, children }: Props) {
   const input = useRef<HTMLInputElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const [dragging, setDragging] = useState(false);
   const onFileRef = useRef(onFile);
   onFileRef.current = onFile;
+  const activeRef = useRef(active);
+  activeRef.current = active;
   useImperativeHandle(ref, () => ({ pick: () => input.current?.click(), focus: () => {
       // only to keep a place that exists: a mouse drop with nothing focused must not draw a ring
       if (document.activeElement !== document.body) stage.current?.focus({ preventScroll: true });
@@ -33,7 +37,7 @@ export function DropZone({ t, onFile, ref, children }: Props) {
       if (!hasFiles(e)) return;
       e.preventDefault();
       depth++;
-      setDragging(true);
+      setDragging(activeRef.current);
     };
     const over = (e: DragEvent) => {
       if (hasFiles(e)) e.preventDefault();
@@ -49,7 +53,7 @@ export function DropZone({ t, onFile, ref, children }: Props) {
       depth = 0;
       setDragging(false);
       const file = e.dataTransfer?.files[0];
-      if (file) onFileRef.current(file);
+      if (file && activeRef.current) onFileRef.current(file);
     };
     window.addEventListener("dragenter", enter);
     window.addEventListener("dragover", over);

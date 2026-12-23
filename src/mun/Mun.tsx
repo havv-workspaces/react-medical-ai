@@ -4,12 +4,12 @@ import { MunFigure } from "./MunFigure";
 import type { MunView } from "./useMun";
 
 /** What Mun says. Not announced: a routine every few seconds would keep interrupting a screen reader. */
-export function MunBubble({ t, view, name }: { t: Translate; view: MunView; name?: string }) {
+export function MunBubble({ t, view, name, ct }: { t: Translate; view: MunView; name?: string; ct?: boolean }) {
   const { state } = view;
   if (state === "walk") return null;
   return (
     <p className="mun-bubble" aria-hidden="true" data-off={!view.bubble || undefined}>
-      {t(state === "oops" && view.modelFailed ? "mun.stuck" : `mun.${state}`, { name: name?.toLowerCase() ?? "" })}
+      {t(state === "oops" && view.modelFailed ? "mun.stuck" : state === "wait" && ct ? "mun.wait_ct" : `mun.${state}`, { name: name?.toLowerCase() ?? "" })}
     </p>
   );
 }
@@ -19,6 +19,8 @@ interface Props {
   view: MunView;
   /** The selected finding, for the line that offers to talk about it. */
   name?: string;
+  /** The CT and MRI section is shown. */
+  ct?: boolean;
   open: boolean;
   phone: boolean;
   buttonRef: Ref<HTMLButtonElement>;
@@ -26,7 +28,7 @@ interface Props {
 }
 
 /** The floating Mun: the button of the assistant. */
-export function Mun({ t, view, name, open, phone, buttonRef, onToggle }: Props) {
+export function Mun({ t, view, name, ct, open, phone, buttonRef, onToggle }: Props) {
   const { place, handlers } = view;
   return (
     <div
@@ -39,7 +41,7 @@ export function Mun({ t, view, name, open, phone, buttonRef, onToggle }: Props) 
       data-dragging={view.dragging || undefined}
       style={place ? { translate: `${place.x}px ${place.y}px` } : undefined}
     >
-      <MunBubble t={t} view={view} name={name} />
+      <MunBubble t={t} view={view} name={name} ct={ct} />
       {view.state === "listen" && (
         <svg className="mun-ecg" viewBox="0 0 80 24" aria-hidden="true">
           <path d="M0 12H22L27 4L34 21L40 12H52L56 8L60 12H80" pathLength="100" />

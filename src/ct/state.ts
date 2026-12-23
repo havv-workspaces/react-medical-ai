@@ -1,0 +1,69 @@
+// What the CT page shows. Every piece of news names its job, so a superseded file changes nothing.
+import type { Sample } from "./samples";
+import type { CtErrorCode, SeriesChoice, Step, Volume } from "./types";
+import { WINDOWS, type Look, type Slices, type View, type Win } from "./view";
+
+export interface Controls {
+  view: View;
+  /** "custom": the level or width slider was moved, or the values have no fixed scale (MRI). */
+  preset: keyof typeof WINDOWS | "custom";
+  win: Win;
+  look: Look;
+  turn: number;
+  cut: number;
+  /** Null until the scene has said how many there are. */
+  slices: Slices | null;
+}
+
+/** Every volume starts with controls of its own: nothing chosen for one scan carries to the next. */
+export function startControls(volume: Volume, narrow: boolean): Controls {
+  const ct = volume.kind === "ct";
+  return { view: narrow ? "axial" : "all", preset: ct ? "lung" : "custom", win: ct ? WINDOWS.lung : volume.range, look: ct ? "lung" : "surface", turn: 0, cut: 0, slices: null };
+}
+
+type Shown = { volume: Volume; sample?: Sample | undefined; controls: Controls };
+export type CtState = { job: number } & (
+  | { phase: "idle" }
+  | { phase: "loading"; step: Step }
+  | { phase: "choose"; series: SeriesChoice[] }
+  | ({ phase: "ready" } & Shown)
+  /** The browser took the drawing away; the volume is kept for drawing it again. */
+  | ({ phase: "lost" } & Shown)
+  | { phase: "error"; code: CtErrorCode }
+);
+
+export type CtAction =
+  | { type: "start"; job: number; step: Step["step"] }
+  | { type: "step"; job: number; step: Step }
+  | { type: "choose"; job: number; series: SeriesChoice[] }
+  | { type: "ready"; job: number; volume: Volume; sample?: Sample | undefined; narrow: boolean }
+  | { type: "failed"; job: number; code: CtErrorCode }
+  | { type: "reset"; job: number }
+  | { type: "set"; patch: Partial<Controls> }
+  | { type: "lost" }
+  | { type: "redraw" };
+
+export const initialCt: CtState = { job: 0, phase: "idle" };
+
+export function reducer(state: CtState, action: CtAction): CtState {
+  switch (action.type) {
+    case "start":
+      return { job: action.job, phase: "loading", step: { step: action.step } };
+    case "reset":
+      return { job: action.job, phase: "idle" };
+    case "set":
+      return state.phase === "ready" ? { ...state, controls: { ...state.controls, ...action.patch } } : state;
+    case "lost":
+      return state.phase === "ready" ? { ...state, phase: "lost" } : state;
+    case "redraw":
+      return state.phase === "lost" ? { ...state, phase: "ready", controls: { ...state.controls, slices: null } } : state;
+  }
+  if (action.job !== state.job) return state;
+  if (action.type === "step") return { job: state.job, phase: "loading", step: action.step };
+  if (action.type === "choose") return { job: state.job, phase: "choose", series: action.series };
+  if (action.type === "failed") return { job: state.job, phase: "error", code: action.code };
+  return { job: state.job, phase: "ready", volume: action.volume, sample: action.sample, controls: startControls(action.volume, action.narrow) };
+}
+
+/** Trying again only helps when a download, not the scan, was the problem. */
+export const retryable = (code: CtErrorCode): boolean => code === "ct_viewer_unavailable" || code === "ct_reader_unavailable" || code === "ct_sample_unavailable";

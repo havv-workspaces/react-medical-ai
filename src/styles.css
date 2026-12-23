@@ -71,7 +71,7 @@
 }
 
 main {
-  padding-block: 24px 160px;
+  padding-block: 12px 160px;
 }
 
 @media (max-width: 799px) {
@@ -97,6 +97,15 @@ main {
     align-items: flex-start;
     padding-block: 10px;
   }
+}
+
+.mode {
+  display: flex;
+  padding-bottom: 12px;
+}
+
+.bench[hidden] {
+  display: none;
 }
 
 .note {

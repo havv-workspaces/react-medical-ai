@@ -44,3 +44,142 @@
     inset: 0;
   }
 }
+
+.ct-center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  max-width: 34rem;
+  padding: 24px;
+  text-align: center;
+}
+
+.ct-center b {
+  font-size: 1.5rem;
+  line-height: 1.35;
+  text-wrap: balance;
+}
+
+.ct-center p {
+  margin: 0;
+  color: var(--stage-muted);
+}
+
+.ct-center .bar {
+  width: 100%;
+}
+
+.ct-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+}
+
+.ct-series {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: min(100%, 24rem);
+}
+
+/* buttons on the dark stage keep dark-stage colours in both themes, hovered or not */
+.ct-stage .btn,
+.ct-stage .btn:hover:not(:disabled) {
+  background: none;
+  border-color: var(--stage-muted);
+  color: var(--stage-text);
+}
+
+.ct-stage .btn.btn--primary,
+.ct-stage .btn.btn--primary:hover:not(:disabled) {
+  background: #0ea5e9;
+  border-color: #0ea5e9;
+  color: #03283f;
+}
+
+.ct-side {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
+}
+
+.ct-side h2 {
+  margin: 0;
+  font-size: 1.125rem;
+}
+
+.ct-side .ct-row {
+  justify-content: flex-start;
+}
+
+.ct-group {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ct-group > h3 {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.ct-group .seg {
+  align-self: flex-start;
+  flex-wrap: wrap;
+}
+
+.ct-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.ct-warn {
+  display: flex;
+  gap: 10px;
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: color-mix(in srgb, var(--warn) 8%, var(--bg));
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+
+.ct-warn svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--warn);
+}
+
+.ct-credit {
+  margin: 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 0.8125rem;
+  line-height: 1.6;
+}
+
+@media (max-width: 799px) {
+  .ct-center b {
+    font-size: 1.25rem;
+  }
+
+  /* Mun sits fixed in the bottom right corner: the controls stay out of his column */
+  .ct-side {
+    padding-top: 16px;
+    padding-right: 92px;
+  }
+
+  .ct-group .seg__btn {
+    padding-inline: 9px;
+  }
+}

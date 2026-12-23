@@ -1,13 +1,13 @@
-import { Button, useTheme, useToast } from "@workspaces/shared";
+import { Button, Segmented, useTheme, useToast } from "@workspaces/shared";
 import { registerServiceWorker } from "@workspaces/shared/sw";
 import { Monitor, RotateCcw, ImageUp, TriangleAlert } from "lucide-react";
-import { lazy, Suspense, useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore, type ComponentType } from "react";
 import { Disclaimer } from "./components/Disclaimer";
 import { DropZone } from "./components/DropZone";
 import { Header } from "./components/Header";
 import { createCxrClient, type CxrClient } from "./cxr/client";
 import { codeOf } from "./cxr/run";
-import type { CxrProgress } from "./cxr/types";
+import type { CxrErrorCode, CxrProgress } from "./cxr/types";
 import { ConfirmFilm } from "./film/ConfirmFilm";
 import { createFilmOpener, isDicom } from "./film/open";
 import { detectLang, findingName, makeT, saveLang, type Lang, type Translate } from "./i18n";
@@ -18,6 +18,41 @@ import { initialState, reducer, retryable } from "./state";
 
 // its own chunk: the first paint does not wait for the chat
 const ChatPanel = lazy(() => import("./chat/ChatPanel").then((m) => ({ default: m.ChatPanel })));
+
+export type Mode = "xray" | "ct";
+
+/** The section is in the address (#ct), so that a reload and Back keep it. */
+function useMode(): [Mode, (mode: Mode) => void] {
+  const mode = useSyncExternalStore(
+    (changed) => {
+      addEventListener("hashchange", changed);
+      return () => removeEventListener("hashchange", changed);
+    },
+    (): Mode => (location.hash === "#ct" ? "ct" : "xray"),
+    (): Mode => "xray",
+  );
+  return [mode, (next) => void (location.hash = next === "ct" ? "ct" : "")];
+}
+
+type CtPage = ComponentType<{ t: Translate; lang: Lang; onViewing(viewing: boolean): void }>;
+
+// On its own line: Vite wraps an import() together with a .then() written on it, and a stylesheet that fails to
+// load would then reject past the handler
+const loadCtPage = () => import("./ct/CtPage");
+
+/** The CT section's code, fetched when the section is first opened. */
+function useCtPage(wanted: boolean) {
+  const [page, setPage] = useState<CtPage | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    if (!wanted || page) return;
+    loadCtPage().then(
+      (m) => setPage(() => m.default),
+      () => setFailed(true),
+    );
+  }, [wanted, page]);
+  return { Page: page, failed };
+}
 
 // one worker for the page's life (module level: StrictMode's double effects must not close it)
 let client: CxrClient | undefined;
@@ -35,10 +70,16 @@ function progressText(t: Translate, progress: CxrProgress): string {
   return t("progress.download", { percent: progress.total ? Math.round((progress.loaded * 100) / progress.total) : 0 });
 }
 
+/** A file the X-ray page refused that the CT section may open. */
+const isScan = (code: CxrErrorCode, file: File | null) => code === "dicom_not_xray" || (code === "unsupported_type" && /\.(zip|nii|nii\.gz)$/i.test(file?.name ?? ""));
+
 export default function App() {
   const [lang, setLang] = useState<Lang>(detectLang);
   const [theme, setTheme] = useTheme();
   const [state, dispatch] = useReducer(reducer, initialState);
+  const [mode, setMode] = useMode();
+  const ct = useCtPage(mode === "ct");
+  const [viewing, setViewing] = useState(false);
   /** What the stage shows and the model reads; `derived`: the PNG this page made from a DICOM file. */
   const [image, setImage] = useState<{ file: File; url: string; derived: boolean } | null>(null);
   /** The file the visitor chose, for opening it again. */
@@ -114,12 +155,39 @@ export default function App() {
   const frame = result ? { aspectRatio: `${result.width} / ${result.height}`, width: `min(100%, calc(var(--stage-h) * ${result.width / result.height}))`, height: "auto" } : undefined;
   return (
     <div className="app">
-      <Header t={t} lang={lang} theme={theme} onLang={onLang} onTheme={setTheme} />
+      <Header t={t} lang={lang} mode={mode} theme={theme} onLang={onLang} onTheme={setTheme} />
       <Disclaimer t={t} />
       <main className="wrap">
-        <div className="bench">
+        <div className="mode">
+          <Segmented items={(["xray", "ct"] as const).map((value) => ({ value, label: t(`mode.${value}`), lang }))} value={mode} onChange={setMode} label={t("mode.label")} />
+        </div>
+        {mode === "ct" &&
+          (ct.Page ? (
+            <ct.Page t={t} lang={lang} onViewing={setViewing} />
+          ) : (
+            ct.failed && (
+              <div className="bench">
+                <div className="stage">
+                  <div className="fail">
+                    <p role="alert">
+                      <TriangleAlert size={24} aria-hidden="true" />
+                      <span>{t("error.ct_viewer_unavailable")}</span>
+                    </p>
+                    <div>
+                      {/* a failed import stays failed in this document, and after a deploy the file names have changed */}
+                      <Button variant="primary" onClick={() => location.reload()}>
+                        <RotateCcw size={18} aria-hidden="true" /> {t("retry")}
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )
+          ))}
+        {/* kept while the other section is shown, so that a result is still there on coming back */}
+        <div className="bench" hidden={mode === "ct"}>
           <div className="film">
-            <DropZone t={t} onFile={onFile} ref={picker}>
+            <DropZone t={t} onFile={onFile} active={mode === "xray"} ref={picker}>
               {state.phase === "error" ? (
                 <div className="fail">
                   <p role="alert">
@@ -135,6 +203,7 @@ export default function App() {
                     <Button variant={retryable(state.code) ? undefined : "primary"} onClick={pick}>
                       <ImageUp size={18} aria-hidden="true" /> {t("drop.another")}
                     </Button>
+                    {isScan(state.code, chosen) && <Button onClick={() => setMode("ct")}>{t("ct.open_ct")}</Button>}
                   </div>
                 </div>
               ) : state.phase !== "idle" ? (
@@ -173,7 +242,12 @@ export default function App() {
           <ResultPanel t={t} lang={lang} result={result} selected={state.selected} onSelect={(index) => dispatch({ type: "select", index })} />
         </div>
         <Suspense fallback={null}>
-          <ChatPanel t={t} lang={lang} phase={state.phase} errorCode={state.phase === "error" ? state.code : undefined} findingId={result?.scores[state.selected]?.id} />
+          {mode === "ct" ? (
+            // Mun treats a scan on screen like a film being checked: no floating line over it
+            <ChatPanel t={t} lang={lang} phase={viewing ? "confirm" : "idle"} findingId={undefined} ct />
+          ) : (
+            <ChatPanel t={t} lang={lang} phase={state.phase} errorCode={state.phase === "error" ? state.code : undefined} findingId={result?.scores[state.selected]?.id} />
+          )}
         </Suspense>
       </main>
     </div>

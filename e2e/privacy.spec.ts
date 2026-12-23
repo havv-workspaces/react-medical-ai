@@ -1,5 +1,5 @@
 import { expect, test, type Request } from "@playwright/test";
-import { choose, chooseDicom, dicom, synthetic } from "./fixtures";
+import { choose, chooseDicom, dicom, scan, synthetic } from "./fixtures";
 
 test("from load to result: only same-origin GETs, carrying nothing of the image", async ({ page, context, baseURL }) => {
   const requests: Request[] = [];
@@ -50,4 +50,27 @@ test("a DICOM film: nothing of the file or its tags leaves the page", async ({ p
   }
   // no tag value is shown or logged either
   for (const text of [await page.locator("body").innerText(), ...console_]) expect(text).not.toContain("SYNTHETIC");
+});
+
+test("a CT scan: nothing of the files or their tags leaves the page", async ({ page, context, baseURL }, info) => {
+  test.skip(info.project.name.includes("mobile"), "a phone takes no files");
+  const requests: Request[] = [];
+  const console_: string[] = [];
+  context.on("request", (r) => requests.push(r));
+  page.on("console", (m) => console_.push(m.text()));
+  const name = "patient-nguyen-van-a.zip";
+  await page.goto("/#ct");
+  await page.getByTestId("ct-files").setInputFiles({ name, mimeType: "application/zip", buffer: scan("chest.zip") });
+  await expect(page.getByRole("slider", { name: /^Ngang: lát/ })).toBeVisible();
+
+  const needles = [name, name.slice(0, -4), "SYNTHETIC"];
+  for (const request of requests) {
+    const url = request.url();
+    if (url.startsWith(`blob:${baseURL}/`)) continue;
+    expect(url.startsWith(`${baseURL}/`), url).toBe(true);
+    expect(request.method(), url).toBe("GET");
+    expect(request.postDataBuffer(), url).toBeNull();
+    for (const needle of needles) expect(url.toLowerCase()).not.toContain(needle.toLowerCase());
+  }
+  for (const text of [await page.locator("body").innerText(), ...console_]) for (const needle of needles) expect(text).not.toContain(needle);
 });
