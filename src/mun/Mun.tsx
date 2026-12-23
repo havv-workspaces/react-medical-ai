@@ -33,6 +33,7 @@ export function Mun({ t, view, name, open, phone, buttonRef, onToggle }: Props) 
       ref={view.root}
       className="mun-home"
       data-side={place?.side}
+      data-ready={view.ready || undefined}
       data-sheet={(open && phone) || undefined}
       data-rolling={view.rolling || undefined}
       data-dragging={view.dragging || undefined}

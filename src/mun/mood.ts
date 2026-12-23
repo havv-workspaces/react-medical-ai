@@ -14,11 +14,10 @@ const MS: Partial<Record<Mood, number>> = { pet: 2600, meow: 900, walk: 3600, no
 export const moodMs = (mood: Mood): number => MS[mood] ?? 3200;
 
 export function munState({ mood, phase, busy }: { mood: Mood | null; phase: State["phase"]; busy: boolean }): MunState {
-  if (mood) return mood;
-  if (phase === "working") return "listen";
-  if (phase === "error") return "oops";
-  if (busy) return "think";
-  return phase === "done" ? "ready" : "wait";
+  const doing = phase === "working" ? "listen" : phase === "error" ? "oops" : busy ? "think" : null;
+  // idle pastimes give way to real work; a press, a stroke or a reaction is an answer to the reader
+  if (mood && !(doing && (mood === "sleep" || (ROUTINES as readonly Mood[]).includes(mood)))) return mood;
+  return doing ?? (phase === "done" ? "ready" : "wait");
 }
 
 /** What a change in the conversation is worth: an answer that had to be waited for, or a vote. */

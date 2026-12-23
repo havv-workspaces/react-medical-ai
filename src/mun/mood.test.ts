@@ -15,6 +15,13 @@ describe("munState", () => {
     expect(munState({ mood: "meow", phase: "working", busy: true })).toBe("meow");
   });
 
+  it("sleep and routines give way to real work; a press or a stroke still shows", () => {
+    for (const mood of ["sleep", "wash", "walk"] as const) {
+      expect([munState({ mood, phase: "working", busy: false }), munState({ mood, phase: "done", busy: true }), munState({ mood, phase: "error", busy: false })]).toEqual(["listen", "think", "oops"]);
+    }
+    expect(munState({ mood: "pet", phase: "working", busy: false })).toBe("pet");
+  });
+
   it("every routine and reaction ends by itself, sleep does not", () => {
     expect([moodMs("pet"), moodMs("meow"), moodMs("walk"), moodMs("nod"), moodMs("sleep"), moodMs("sad")]).toEqual([2600, 900, 3600, 1600, 0, 3200]);
     for (const routine of ROUTINES) expect(moodMs(routine)).toBeGreaterThan(0);

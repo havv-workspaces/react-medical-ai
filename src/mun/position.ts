@@ -42,7 +42,7 @@ export function munPosition(p: Placement): { x: number; y: number; side: "left" 
   }
   const x = Math.max(EDGE, Math.min(viewport.w - size.w - EDGE, at.x));
   const y = Math.max(EDGE, Math.min(viewport.h - size.h - EDGE, at.y));
-  return { x, y, side: x < 240 ? "right" : "left" };
+  return { x, y, side: x + size.w / 2 < viewport.w / 2 ? "right" : "left" };
 }
 
 export function nearestCorner(at: Point, p: Pick<Placement, "viewport" | "size" | "top">, allowed: readonly Corner[] = CORNERS): Corner {

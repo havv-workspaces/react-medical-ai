@@ -156,3 +156,10 @@ test.describe("with reduced motion", () => {
     expect(await page.locator(".mun-home").evaluate((e) => getComputedStyle(e).transitionDuration)).toBe("0s");
   });
 });
+
+test("Mun is in place from the first moment, not flying in from a corner", async ({ page }) => {
+  await page.goto("/");
+  const first = await munBox(page);
+  await arrived(page);
+  expect(await munBox(page)).toEqual(first);
+});

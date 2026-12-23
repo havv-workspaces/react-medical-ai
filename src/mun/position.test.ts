@@ -34,6 +34,14 @@ describe("munPosition", () => {
   });
 });
 
+describe("the bubble's side", () => {
+  it("opens towards the wider half, also on a very narrow phone", () => {
+    const narrow = { ...base, viewport: { w: 320, h: 640 }, size: { w: 84, h: 103 } };
+    expect(munPosition(narrow).side).toBe("left");
+    expect(munPosition({ ...narrow, corner: "tl" }).side).toBe("right");
+  });
+});
+
 describe("nearestCorner", () => {
   it("chooses among the allowed corners only", () => {
     const c = (x: number, y: number) => nearestCorner({ x, y }, base);

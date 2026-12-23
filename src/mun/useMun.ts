@@ -22,6 +22,8 @@ export interface MunView {
   rolling: boolean;
   dragging: boolean;
   blink: boolean;
+  /** True once the first position has been painted: only then may changes of place travel. */
+  ready: boolean;
   /** Null until the first measurement, in the browser. */
   place: { x: number; y: number; side: "left" | "right" } | null;
   root: RefObject<HTMLDivElement | null>;
@@ -53,6 +55,7 @@ export function useMun({ phase, turns, open, phone, panel }: Props): MunView {
   const [stroll, setStroll] = useState(0);
   const [rolling, setRolling] = useState(false);
   const [blink, setBlink] = useState(false);
+  const [ready, setReady] = useState(false);
   const [bubble, setBubble] = useState(true);
   const [place, setPlace] = useState<MunView["place"]>(null);
   const [measure, setMeasure] = useState(0);
@@ -199,6 +202,14 @@ export function useMun({ phase, turns, open, phone, panel }: Props): MunView {
     setPlace((now) => (now && now.x === next.x && now.y === next.y && now.side === next.side ? now : next));
   }, [phase, open, phone, corner, dragging, stroll, measure, panel]);
 
+  const placed = !!place;
+  useEffect(() => {
+    if (!placed) return;
+    // one frame after the first position is on screen
+    let frame = requestAnimationFrame(() => (frame = requestAnimationFrame(() => setReady(true))));
+    return () => cancelAnimationFrame(frame);
+  }, [placed]);
+
   // the trolley shows while Mun travels, not while he walks
   const travelled = useRef<MunView["place"]>(null);
   const strolled = useRef(0);
@@ -261,5 +272,5 @@ export function useMun({ phase, turns, open, phone, panel }: Props): MunView {
     },
   };
 
-  return { state, bubble, rolling: rolling || !!dragging, dragging: !!dragging, blink, place, root, handlers };
+  return { state, bubble, rolling: rolling || !!dragging, dragging: !!dragging, blink, ready, place, root, handlers };
 }
