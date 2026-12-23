@@ -1,4 +1,4 @@
-// A ZIP of a scan to its files, held to limits on what is really written, not on what the headers claim.
+// A ZIP of a scan to its files, within limits on their number and size; a damaged or lying entry is refused.
 import { BlobReader, ZipReader, configure } from "@zip.js/zip.js";
 import { CT_ERROR_CODES } from "./types";
 
@@ -15,25 +15,11 @@ export async function unzip(file: Blob, limits = DEFAULT_LIMITS): Promise<File[]
     if (entries.some((e) => e.encrypted)) throw new Error("ct_zip_locked");
     if (entries.reduce((n, e) => n + e.uncompressedSize, 0) > limits.bytes) throw new Error("ct_too_large");
     const files: File[] = [];
-    let written = 0;
-    let over = false;
+    // zip.js stops an entry that outgrows the size it claims, so the sum checked above bounds what is written
     for (const entry of entries) {
       const parts: Uint8Array<ArrayBuffer>[] = [];
-      const sink = new WritableStream<Uint8Array>({
-        write(chunk) {
-          written += chunk.length;
-          if (written > limits.bytes) {
-            over = true;
-            throw new Error("ct_too_large");
-          }
-          parts.push(chunk.slice());
-        },
-      });
-      try {
-        await entry.getData(sink);
-      } catch (e) {
-        throw over ? new Error("ct_too_large") : e;
-      }
+      const sink = new WritableStream<Uint8Array>({ write: (chunk) => void parts.push(chunk.slice()) });
+      await entry.getData(sink, { checkCrc32: true });
       files.push(new File(parts, entry.filename.split("/").pop() || "file"));
     }
     return files;

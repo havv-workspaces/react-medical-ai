@@ -29,7 +29,7 @@ describe("unzip", () => {
     await fails(await zip({ a: "1", b: "2", c: "3" }), "ct_many_files", { entries: 2, bytes: 1000 });
   });
 
-  it("holds the byte limit, also when the headers claim less", async () => {
+  it("holds the byte limit, and refuses headers that claim less than they hold", async () => {
     const honest = await zip({ a: new Uint8Array(600), b: new Uint8Array(600) });
     await fails(honest, "ct_too_large", { entries: 10, bytes: 1000 });
 
@@ -41,7 +41,15 @@ describe("unzip", () => {
       if (mark === 0x02014b50) view.setUint32(at + 24, 10, true);
       if (mark === 0x04034b50 && view.getUint32(at + 22, true) === 5000) view.setUint32(at + 22, 10, true);
     }
-    await expect(unzip(new Blob([bytes]), { entries: 10, bytes: 1000 })).rejects.toThrow(/^ct_(too_large|corrupt)$/);
+    await expect(unzip(new Blob([bytes]), { entries: 10, bytes: 1000 })).rejects.toThrow(/^ct_corrupt$/);
+  });
+
+  it("does not take an entry whose bytes were damaged", async () => {
+    const writer = new ZipWriter(new BlobWriter(), { level: 0 });
+    await writer.add("a.dcm", new TextReader("AAAAAAAAAAAAAAAA"));
+    const bytes = new Uint8Array(await (await writer.close()).arrayBuffer());
+    bytes[bytes.indexOf(65) + 3] = 66;
+    await fails(new Blob([bytes]), "ct_corrupt");
   });
 
   it("calls a cut or fake ZIP corrupt", async () => {

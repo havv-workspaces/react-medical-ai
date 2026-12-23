@@ -6,4 +6,4 @@ export const SW_CACHE_PREFIX = "medical-";
 export const MEDICAL_RULES: SwRules = { assetPrefixes: ["/assets/", "/ort/"], ignorePaths: [] };
 // ONNX Runtime is stored on first use; the model has its own verified cache (@workspaces/shared/ml); the DICOM
 // decoder is fetched by visitors who open a DICOM file, and by nobody else; the CT viewer and its readers only by those who open that section
-export const MEDICAL_PRECACHE: PrecacheRules = { onDemandDirs: ["ort", "models"], optional: /medical_ai_film_wasm_bg|CtPage|ct\.worker|dcm2niix|niivue|\/(zstd|blosc|lz4)-/ };
+export const MEDICAL_PRECACHE: PrecacheRules = { onDemandDirs: ["ort", "models"], optional: /medical_ai_film_wasm_bg|CtPage|ct\.worker|dcm2niix|worker\.jpeg|niivue|\/(zstd|blosc|lz4)-/ };

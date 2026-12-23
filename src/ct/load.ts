@@ -15,7 +15,8 @@ export interface CtDeps {
 
 const MAX_FILES = 5000;
 const TIMEOUT_MS = 180_000;
-const INCOMPLETE = /interslice distance varies|missing/i;
+// dcm2niix says "missing" about many harmless things; these are its words for absent or uneven slices
+const INCOMPLETE = /interslice distance varies|slices not equidistant|missing images|missing dicom/i;
 
 const defaults: CtDeps = {
   listSeries,
@@ -32,6 +33,7 @@ const fail = (code: CtErrorCode): never => {
 function converterError(e: unknown): Error {
   const message = e instanceof Error ? e.message : "";
   if (message.includes("failed to load")) return new Error("ct_reader_unavailable");
+  if ((e as { name?: string }).name === "TimeoutError" || /out of memory|\bOOM\b/i.test(message)) return new Error("ct_memory");
   return new Error(message.includes("(exit code 2)") ? "ct_no_images" : "ct_corrupt");
 }
 
@@ -41,6 +43,12 @@ export function createCtLoader(given: Partial<CtDeps> = {}) {
   /** The files last opened and their series, for picking one. */
   let files: File[] = [];
   let series: SeriesChoice[] = [];
+
+  /** Lets the memory of the scan before go. */
+  const forget = () => {
+    files = [];
+    series = [];
+  };
 
   /** Ends the job before, then runs this one; it rejects with AbortError when ended in turn. */
   function job<T>(work: (signal: AbortSignal) => Promise<T>): Promise<T> {
@@ -87,6 +95,7 @@ export function createCtLoader(given: Partial<CtDeps> = {}) {
   }
 
   async function prepared(file: Blob, limits: Limits, kind: "ct" | "mr" | undefined, signal: AbortSignal, on: (s: Step) => void): Promise<Volume> {
+    signal.throwIfAborted();
     on({ step: "prepare" });
     const answer = await inWorker({ type: "prepare", file, limits, kind }, signal);
     return answer.type === "volume" ? answer.volume : fail("ct_corrupt");
@@ -108,6 +117,7 @@ export function createCtLoader(given: Partial<CtDeps> = {}) {
 
   return {
     open(chosen: File[], limits: Limits, on: (s: Step) => void): Promise<Opened> {
+      forget();
       return job(async (signal): Promise<Opened> => {
         if (chosen.length > MAX_FILES) fail("ct_many_files");
         let list = chosen;
@@ -123,6 +133,7 @@ export function createCtLoader(given: Partial<CtDeps> = {}) {
         on({ step: "list" });
         signal.throwIfAborted();
         const listed = await deps.listSeries(list, { signal, timeoutMs: TIMEOUT_MS }).catch((e) => Promise.reject(converterError(e)));
+        signal.throwIfAborted();
         if (listed.length === 0) fail("ct_no_images");
         const found = listed.flatMap((s) =>
           s.Modality === "CT" || s.Modality === "MR" ? [{ crc: String(s.CRC), kind: s.Modality, images: s.Files, rows: s.Rows, columns: s.Columns } satisfies SeriesChoice] : [],
@@ -141,6 +152,7 @@ export function createCtLoader(given: Partial<CtDeps> = {}) {
     },
 
     sample(asset: string, limits: Limits, on: (s: Step) => void): Promise<Volume> {
+      forget();
       return job(async (signal) => {
         on({ step: "download" });
         const bytes = await deps
@@ -151,6 +163,7 @@ export function createCtLoader(given: Partial<CtDeps> = {}) {
     },
 
     cancel(): void {
+      forget();
       current?.abort();
       current = null;
     },

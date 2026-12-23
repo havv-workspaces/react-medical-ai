@@ -140,10 +140,18 @@ describe("open: DICOM series", () => {
   });
 
   it("says when slices may be missing", async () => {
-    for (const result of [{ exitCode: 8, log: [] }, { exitCode: 10, log: [] }, { exitCode: 0, log: ["Warning: Interslice distance varies in this volume"] }, { exitCode: 0, log: ["3 images missing"] }]) {
+    for (const result of [{ exitCode: 8, log: [] }, { exitCode: 10, log: [] }, { exitCode: 0, log: ["Warning: Interslice distance varies in this volume"] }, { exitCode: 0, log: ["Warning: Missing images? Expected 24 images"] }, { exitCode: 0, log: ["There appear to be missing DICOM images, expected 24"] }, { exitCode: 0, log: ["Missing DICOMs, number of slices estimated (22)"] }]) {
       const opened = await loader({ convert: vi.fn(async () => ({ series: [output("v")], ...result })) }).open([file("x")]);
       expect(opened.type === "volume" && opened.volume.notices).toContain("incomplete");
     }
+  });
+});
+
+describe("harmless log lines", () => {
+  it("do not claim that slices are missing", async () => {
+    const log = ["Missing transfer syntax: assuming default (1.2.840.10008.1.2)", "DICOM preamble and prefix missing: this is not a valid DICOM image.", "Missing GE protocol data block (0025,101B)"];
+    const opened = await loader({ convert: vi.fn(async () => ({ series: [output("v")], exitCode: 0, log })) }).open([file("x")]);
+    expect(opened.type === "volume" && opened.volume.notices).toEqual([]);
   });
 });
 
@@ -154,6 +162,9 @@ describe("failures", () => {
     const spies = (["log", "warn", "error", "info", "debug"] as const).map((m) => vi.spyOn(console, m));
     await code(loader({ listSeries: rejects("dcm2niix worker failed to load") }).open([file("patient-a.dcm")]), "ct_reader_unavailable");
     await code(loader({ listSeries: rejects("patient-a.dcm crashed") }).open([file("patient-a.dcm")]), "ct_corrupt");
+    const timedOut = async () => Promise.reject(new DOMException("dcm2niix timed out after 180000 ms", "TimeoutError"));
+    await code(loader({ convert: timedOut }).open([file("x")]), "ct_memory");
+    await code(loader({ convert: rejects("Aborted(OOM)") }).open([file("x")]), "ct_memory");
     await code(loader({ convert: rejects("RuntimeError: unreachable at patient-a.dcm") }).open([file("patient-a.dcm")]), "ct_corrupt");
     await code(loader({ convert: vi.fn(async () => ({ series: [], exitCode: 1, log: ["patient-a.dcm"] })) }).open([file("patient-a.dcm")]), "ct_corrupt");
     const noWorker = () => new FakeWorker((w) => w.onerror?.()) as unknown as Worker;
@@ -175,6 +186,40 @@ describe("failures", () => {
     expect(vi.mocked(loadModel).mock.calls[0]![0]).toBe("ct-s1100");
     expect(l.steps).toContainEqual({ step: "download", fraction: 0.25 });
     await code(loader({ loadModel: rejects("model_unavailable") }).ct.sample("ct-s1100", LIMITS, () => undefined), "ct_sample_unavailable");
+  });
+});
+
+describe("superseded jobs", () => {
+  it("say nothing more once they were ended", async () => {
+    let finish!: (bytes: ArrayBuffer) => void;
+    const l = loader({ loadModel: () => new Promise((resolve) => (finish = resolve)) });
+    const first = l.ct.sample("ct-s1100", LIMITS, l.on);
+    first.catch(() => undefined);
+    l.ct.cancel();
+    finish(new ArrayBuffer(4));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(l.steps.map((s) => s.step)).toEqual(["download"]);
+    expect(FakeWorker.all).toHaveLength(0);
+  });
+
+  it("forget the files of the scan before", async () => {
+    const l = loader({ listSeries: vi.fn(async () => [entry({ CRC: "1" }), entry({ CRC: "2" })] as never) });
+    await l.open([file("x")]);
+    await l.open([file("scan.nii")]);
+    await code(l.ct.pick("1", LIMITS, l.on), "ct_no_images");
+  });
+
+  it("do not keep a listing that arrives late", async () => {
+    let finish!: (s: never) => void;
+    const listSeries = vi.fn(() => new Promise<never>((resolve) => (finish = resolve)));
+    const l = loader({ listSeries });
+    const first = l.open([file("x")]);
+    first.catch(() => undefined);
+    await vi.waitFor(() => expect(listSeries).toHaveBeenCalled());
+    l.ct.cancel();
+    finish([entry()] as never);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(l.deps.convert).not.toHaveBeenCalled();
   });
 });
 
