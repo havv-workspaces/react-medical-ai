@@ -1,0 +1,84 @@
+name: CI
+
+# Read-only token; third-party actions pinned by commit. One secret: REACT_SHARED_DEPLOY_KEY, a read-only deploy key
+# of the private react-shared library (pull requests from forks get no secrets, so they stop there).
+# The browser tests (`pnpm e2e`, `pnpm e2e:chat`) run on the owner's machine only: they need the X-ray model, which has
+# no release to download yet (models.lock).
+on:
+  push:
+    branches: [dev]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: react/apps/medical-ai
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      # the folders of the workspace: the scripts look for the Rust repo next door
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: react/apps/medical-ai
+          persist-credentials: false
+      - name: Read shared.lock
+        id: lock
+        env:
+          KEY: ${{ secrets.REACT_SHARED_DEPLOY_KEY }}
+        run: |
+          set -euo pipefail
+          [ -n "$KEY" ] || { echo "REACT_SHARED_DEPLOY_KEY is not available to this run: the private react-shared library cannot be checked out" >&2; exit 1; }
+          for name in react-shared rust-medical-ai; do
+            sha="$(jq -er --arg name "$name" '.[$name]' shared.lock)"
+            [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || { echo "shared.lock: $name must be a 40-character SHA" >&2; exit 1; }
+            echo "$name=$sha" >> "$GITHUB_OUTPUT"
+          done
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: havv-workspaces/rust-medical-ai
+          ref: ${{ steps.lock.outputs.rust-medical-ai }}
+          path: rust/apps/medical-ai
+          persist-credentials: false
+      # a real folder, not a link: the library then finds React in this app's node_modules
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: havv-workspaces/react-shared
+          ref: ${{ steps.lock.outputs.react-shared }}
+          ssh-key: ${{ secrets.REACT_SHARED_DEPLOY_KEY }}
+          path: react/apps/medical-ai/vendor/react-shared
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master (toolchain is set by input)
+        with:
+          toolchain: "1.100.1"
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: rust/apps/medical-ai
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+      - run: npm install --global pnpm@12.25.1
+      - uses: ./rust/apps/medical-ai/.github/actions/wasm-tools
+        with:
+          workspace: rust/apps/medical-ai
+          wasm-pack: "0.15.1"
+          binaryen: version_130
+          binaryen-sha256: 0a18362361ad05465118cd8eeb72edaeec89de6894bc283576ef4e07aa3babcc
+      - run: wasm-pack build crates/imgcore-wasm --target web --release --mode no-install
+        working-directory: rust/apps/medical-ai
+      # --ignore-workspace also ignores allowBuilds of pnpm-workspace.yaml, so it is repeated here
+      - run: pnpm install --frozen-lockfile --ignore-workspace --allow-build "esbuild,!protobufjs"
+      - run: pnpm test
+      # typecheck and production build
+      - run: pnpm build
+        env:
+          SKIP_MODELS: "1"
