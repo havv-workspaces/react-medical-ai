@@ -28,9 +28,18 @@ describe("screen state", () => {
     expect(state).not.toHaveProperty("result");
   });
 
-  it("choosing a finding turns the overlay back on", () => {
-    const state = run({ type: "start", job: 1 }, { type: "done", job: 1, result }, { type: "overlay", on: false }, { type: "select", index: 2 });
-    expect(state).toMatchObject({ selected: 2, overlay: true });
+  it("choosing a finding turns the overlay on above the threshold and off below it", () => {
+    const done = run({ type: "start", job: 1 }, { type: "done", job: 1, result });
+    const low = reducer(done, { type: "select", index: 2 });
+    expect(low).toMatchObject({ selected: 2, overlay: false });
+    // the reader may still ask for it
+    expect(reducer(low, { type: "overlay", on: true })).toMatchObject({ selected: 2, overlay: true });
+    expect(reducer(low, { type: "select", index: 1 })).toMatchObject({ selected: 1, overlay: true });
+  });
+
+  it("leaves the overlay off when even the highest score is below the threshold", () => {
+    const quiet = { scores: [{ id: "a", score: 0.1, above: false }, { id: "b", score: 0.49, above: false }] } as unknown as CxrResult;
+    expect(run({ type: "start", job: 1 }, { type: "done", job: 1, result: quiet })).toMatchObject({ selected: 1, overlay: false });
   });
 
   it("keeps the code of a failure", () => {
