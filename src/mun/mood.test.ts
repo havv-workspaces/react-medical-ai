@@ -26,6 +26,10 @@ describe("reaction", () => {
     expect(reaction([turn()], [turn({ answer })])).toBe("nod");
   });
 
+  it("stays still for a warning or a refusal: there are no sources to point at", () => {
+    for (const kind of ["emergency", "no_source", "out_of_scope"] as const) expect(reaction([turn()], [turn({ answer: { ...answer, kind } })])).toBeNull();
+  });
+
   it("does nothing for a suggestion, which arrives already answered, or for a failure", () => {
     expect(reaction([], [turn({ answer })])).toBeNull();
     expect(reaction([turn()], [turn({ error: { code: "network" } })])).toBeNull();

@@ -26,7 +26,8 @@ export function reaction(prev: readonly ChatTurn[], next: readonly ChatTurn[]): 
   for (const turn of next) {
     const was = prev.find((p) => p.id === turn.id);
     if (!was) continue;
-    if (!was.answer && !was.error && turn.answer) return "nod";
+    // a warning or a refusal has no sources to point at
+    if (!was.answer && !was.error && turn.answer?.kind === "answer") return "nod";
     if (!was.vote && turn.vote) return turn.vote === "useful" ? "pet" : "sad";
   }
   return null;
