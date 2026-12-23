@@ -91,6 +91,9 @@ export default function App() {
   const onFile = (file: File) => {
     const job = begin();
     films.dispose();
+    // at once, before the file is read: the old question must not be answerable any more
+    setImage(null);
+    dispatch({ type: "start", job });
     void isDicom(file).then((dicom) => {
       if (job !== jobs.current) return;
       setChosen(file);

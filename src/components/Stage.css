@@ -416,4 +416,10 @@
   .confirm__go .btn {
     flex: 1 1 100%;
   }
+
+  /* Mun sits fixed in the bottom right corner: the answers stay out of his column */
+  .confirm__go,
+  .confirm__printed {
+    margin-right: 92px;
+  }
 }

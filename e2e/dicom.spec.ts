@@ -131,6 +131,26 @@ test.describe("without the service worker", () => {
     await expect(page.locator(rows)).toHaveCount(6);
   });
 
+  test("the question does not take the focus from someone typing while the file opens", async ({ page, context }) => {
+    let release = () => {};
+    const gate = new Promise<void>((done) => (release = done));
+    await context.route("**/*film_wasm_bg*", async (route) => {
+      await gate;
+      await route.continue();
+    });
+    await page.goto("/");
+    await chooseDicom(page, "film.dcm", dicom("plain12"));
+    await page.evaluate(() => {
+      const field = document.createElement("textarea");
+      field.id = "typing";
+      document.body.append(field);
+      field.focus();
+    });
+    release();
+    await expect(ask(page)).toBeVisible();
+    await expect(page.locator("#typing")).toBeFocused();
+  });
+
   test("a decoder that cannot be downloaded: said so, and the next try works", async ({ page, context }) => {
     await context.route("**/*film_wasm_bg*", (route) => route.abort("internetdisconnected"));
     await page.goto("/");
@@ -140,4 +160,38 @@ test.describe("without the service worker", () => {
     await page.getByRole("button", { name: "Thử lại" }).click();
     await expect(ask(page)).toBeVisible();
   });
+});
+
+test("a file still being read takes the question off the screen", async ({ page }) => {
+  // hold back the first bytes of one file, as a network drive or a cloud placeholder would
+  await page.addInitScript(() => {
+    const slice = File.prototype.slice;
+    File.prototype.slice = function (this: File, ...args: Parameters<File["slice"]>) {
+      const part = slice.apply(this, args);
+      if (this.name === "slow.png") part.arrayBuffer = () => new Promise(() => undefined);
+      return part;
+    };
+  });
+  await page.goto("/");
+  await chooseDicom(page, "film.dcm", dicom("plain12"));
+  await expect(ask(page)).toBeVisible();
+  await drop(page, "slow.png", synthetic().png);
+  // "yes" here would score the old film and throw the new file away
+  await expect(page.getByRole("button", { name: yes })).toHaveCount(0);
+});
+
+test("on a short phone Mun covers neither answer nor the note", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 740 });
+  await page.goto("/");
+  await chooseDicom(page, "film.dcm", dicom("badwindow"));
+  await expect(ask(page)).toBeVisible();
+  const printed = page.getByText("Nếu trên phim có in tên");
+  await printed.scrollIntoViewIfNeeded();
+  const mun = page.locator(".mun-home button").first();
+  await expect(mun).toBeVisible();
+  for (const target of [page.getByRole("button", { name: yes }), page.getByRole("button", { name: no }), printed]) {
+    const [a, b] = [await target.boundingBox(), await mun.boundingBox()];
+    const apart = a!.x + a!.width <= b!.x || b!.x + b!.width <= a!.x || a!.y + a!.height <= b!.y || b!.y + b!.height <= a!.y;
+    expect(apart, JSON.stringify({ answer: a, mun: b })).toBe(true);
+  }
 });

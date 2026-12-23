@@ -14,6 +14,12 @@ describe("ConfirmFilm", () => {
     for (const key of ["film.yes", "film.no", "film.printed"] as const) expect(out).toContain(t(key));
   });
 
+  it("reads the brightness note with the question and with 'yes'", () => {
+    expect(html(true)).toContain('id="confirm-auto"');
+    expect(html(true).match(/aria-describedby="confirm-auto"/g)).toHaveLength(2);
+    expect(html(false)).not.toContain("aria-describedby");
+  });
+
   it("says when the brightness was set by the page, and only then", () => {
     expect(html(true)).toContain(t("film.auto"));
     expect(html(false)).not.toContain(t("film.auto"));
