@@ -6,8 +6,8 @@ import "./Stage.css";
 interface Props {
   t: Translate;
   onFile: (file: File) => void;
-  /** Lets a button outside the stage open the file picker. */
-  ref?: Ref<{ pick(): void }>;
+  /** Lets a button outside the stage open the file picker, or hand the focus to the stage. */
+  ref?: Ref<{ pick(): void; focus(): void }>;
   /** What the stage shows once a file was chosen; without it, the invitation to choose one. */
   children?: ReactNode;
 }
@@ -17,10 +17,11 @@ const hasFiles = (e: DragEvent): boolean => Array.from(e.dataTransfer?.types ?? 
 
 export function DropZone({ t, onFile, ref, children }: Props) {
   const input = useRef<HTMLInputElement>(null);
+  const stage = useRef<HTMLDivElement>(null);
   const [dragging, setDragging] = useState(false);
   const onFileRef = useRef(onFile);
   onFileRef.current = onFile;
-  useImperativeHandle(ref, () => ({ pick: () => input.current?.click() }), []);
+  useImperativeHandle(ref, () => ({ pick: () => input.current?.click(), focus: () => stage.current?.focus({ preventScroll: true }) }), []);
 
   // Page-wide drop target: dropping anywhere analyses the file instead of navigating to it.
   useEffect(() => {
@@ -60,7 +61,7 @@ export function DropZone({ t, onFile, ref, children }: Props) {
   }, []);
 
   return (
-    <div className="stage" data-drag={dragging}>
+    <div ref={stage} className="stage" tabIndex={-1} data-drag={dragging}>
       <input
         ref={input}
         type="file"

@@ -72,3 +72,33 @@ test("the second visit works offline", async ({ page, context }) => {
   await choose(page, "film.png", synthetic().png);
   await expect(page.locator(rows)).toHaveCount(6);
 });
+
+test.describe("while the model never arrives", () => {
+  // the service worker would fetch past page.route
+  test.use({ serviceWorkers: "block" });
+
+  test("another file can still be chosen, and focus stays in the viewer", async ({ page }) => {
+    await page.route("**/models/**", () => new Promise(() => undefined));
+    await page.goto("/");
+    const zone = page.getByRole("button", { name: /Thả phim X-quang/ });
+    await zone.focus();
+    const chooser = page.waitForEvent("filechooser");
+    await page.keyboard.press("Enter");
+    await (await chooser).setFiles({ name: "film.png", mimeType: "image/png", buffer: synthetic().png });
+    await expect(page.getByRole("button", { name: "Chọn ảnh khác" })).toBeVisible();
+    expect(await page.evaluate(() => document.activeElement?.classList.contains("stage"))).toBe(true);
+  });
+});
+
+test("the buttons of a failed file stay readable under the pointer", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.goto("/");
+  await choose(page, "phone.png", colouredPhoto());
+  // the working phase has a button of the same name: wait for the error
+  await expect(page.getByRole("alert")).toBeVisible();
+  const button = page.getByRole("button", { name: "Chọn ảnh khác" });
+  await button.hover();
+  const [text, back] = await button.evaluate((b) => [getComputedStyle(b).color, getComputedStyle(b).backgroundColor]);
+  // the only way forward is the primary button: dark text on the bright blue
+  expect([text, back]).toEqual(["rgb(3, 40, 63)", "rgb(14, 165, 233)"]);
+});

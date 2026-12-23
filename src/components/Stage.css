@@ -129,9 +129,20 @@
   border-top: 1px solid var(--stage-line);
 }
 
+.prog {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px 16px;
+  align-items: center;
+}
+
 .prog p {
-  margin: 0 0 10px;
+  margin: 0;
   font-weight: 600;
+}
+
+.prog .bar {
+  grid-column: 1 / -1;
 }
 
 .bar {
@@ -191,10 +202,26 @@
   padding-left: 38px;
 }
 
-.fail .btn {
+/* buttons on the dark stage keep dark-stage colours in both themes, hovered or not */
+.fail .btn,
+.prog .btn,
+.fail .btn:hover:not(:disabled),
+.prog .btn:hover:not(:disabled) {
   background: none;
   border-color: var(--stage-muted);
   color: var(--stage-text);
+}
+
+.fail .btn:hover:not(:disabled),
+.prog .btn:hover:not(:disabled) {
+  border-color: var(--stage-text);
+}
+
+.fail .btn.btn--primary,
+.fail .btn.btn--primary:hover:not(:disabled) {
+  background: #0ea5e9;
+  border-color: #0ea5e9;
+  color: #03283f;
 }
 
 .read {

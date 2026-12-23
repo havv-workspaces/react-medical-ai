@@ -39,7 +39,7 @@ export default function App() {
   const toast = useToast();
   const [asked, setAsked] = useState<AskRequest | null>(null);
   const jobs = useRef(0);
-  const picker = useRef<{ pick(): void }>(null);
+  const picker = useRef<{ pick(): void; focus(): void }>(null);
   const t = useMemo(() => makeT(lang), [lang]);
   const tRef = useRef(t);
   tRef.current = t;
@@ -56,6 +56,8 @@ export default function App() {
   };
   const analyse = (file: File) => {
     const job = ++jobs.current;
+    // the button that was pressed is about to be replaced: keep the keyboard in the viewer
+    picker.current?.focus();
     dispatch({ type: "start", job });
     client ??= createCxrClient(spawn, { forceWasm: forceWasm() });
     client.analyse(file, (progress) => dispatch({ type: "progress", job, progress })).then(
@@ -96,7 +98,7 @@ export default function App() {
                         <RotateCcw size={18} aria-hidden="true" /> {t("retry")}
                       </Button>
                     )}
-                    <Button onClick={pick}>
+                    <Button variant={retryable(state.code) && image ? undefined : "primary"} onClick={pick}>
                       <ImageUp size={18} aria-hidden="true" /> {t("drop.another")}
                     </Button>
                   </div>
@@ -108,9 +110,13 @@ export default function App() {
                     {result && state.overlay && <InfluenceOverlay map={result.maps[state.selected]!} crop={result.crop} width={result.width} height={result.height} />}
                   </div>
                   {state.phase === "working" && (
-                    <div className="prog" aria-hidden="true">
-                      <p>{progressText(t, state.progress)}</p>
-                      <div className="bar" data-busy={state.progress.stage !== "download"}>
+                    <div className="prog">
+                      {/* the status line below says the same to screen readers */}
+                      <p aria-hidden="true">{progressText(t, state.progress)}</p>
+                      <Button onClick={pick}>
+                        <ImageUp size={18} aria-hidden="true" /> {t("drop.another")}
+                      </Button>
+                      <div className="bar" aria-hidden="true" data-busy={state.progress.stage !== "download"}>
                         <span style={state.progress.stage === "download" ? { width: `${percent}%` } : undefined} />
                       </div>
                     </div>
