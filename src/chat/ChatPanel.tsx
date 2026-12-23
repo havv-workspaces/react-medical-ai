@@ -1,26 +1,25 @@
 import "./chat.css";
-import { Button, Card, Sheet } from "@workspaces/shared";
+import { Button, Sheet } from "@workspaces/shared";
+import { X } from "lucide-react";
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent, type KeyboardEvent } from "react";
 import suggestions from "../../vendor/rust-medical-ai/contracts/suggestions.json";
 import topics from "../../vendor/rust-medical-ai/contracts/topics.json";
 import { findingName, type Lang, type Translate } from "../i18n";
+import { munState } from "../mun/mood";
+import { MunFigure } from "../mun/MunFigure";
+import type { State } from "../state";
 import { Answer } from "./Answer";
 import { api } from "./api";
 import { createChat, type Chat, type ChatTurn, type Suggestion } from "./state";
 import { solve } from "./turnstile";
 
-/** A press of the button under the scores; `n` tells one press from the next. */
-export interface AskRequest {
-  findingId: string;
-  n: number;
-}
-
 interface Props {
   t: Translate;
   lang: Lang;
+  /** What the page is doing with the image; Mun shows it. */
+  phase: State["phase"];
   /** The finding selected in the results, if any: it picks the suggested questions. */
   findingId: string | undefined;
-  request: AskRequest | null;
   /** Tests pass their own. */
   chat?: Chat;
 }
@@ -39,7 +38,7 @@ function usePhone(): boolean {
   );
 }
 
-export function ChatPanel({ t, lang, findingId, request, chat: given }: Props) {
+export function ChatPanel({ t, lang, phase, findingId, chat: given }: Props) {
   const widget = useRef<HTMLDivElement>(null);
   const [chat] = useState(
     () =>
@@ -57,17 +56,29 @@ export function ChatPanel({ t, lang, findingId, request, chat: given }: Props) {
   const [draft, setDraft] = useState("");
   const [open, setOpen] = useState(false);
   const phone = usePhone();
-  const handled = useRef(0);
-
-  useEffect(() => {
-    if (!request || request.n === handled.current) return;
-    handled.current = request.n;
-    setOpen(true);
-    // answers are in Vietnamese, so the question is too
-    void chat.send(`${findingName(request.findingId, "vi")} là gì?`, request.findingId);
-  }, [request, chat]);
+  const button = useRef<HTMLButtonElement>(null);
 
   const opened = () => void chat.open().catch(() => undefined);
+  const close = () => {
+    setOpen(false);
+    button.current?.focus();
+  };
+  const toggle = () => {
+    if (open) return close();
+    setOpen(true);
+    // as before: a phone starts the session when the sheet opens, a desktop at the first focus of the box
+    if (phone) opened();
+  };
+  const closeRef = useRef(close);
+  closeRef.current = close;
+  // on the window: Esc must also work while the focus is on Mun, outside the box
+  useEffect(() => {
+    if (!open || phone) return;
+    const onEsc = (e: globalThis.KeyboardEvent) => e.key === "Escape" && closeRef.current();
+    window.addEventListener("keydown", onEsc);
+    return () => window.removeEventListener("keydown", onEsc);
+  }, [open, phone]);
+
   const submit = (e?: FormEvent) => {
     e?.preventDefault();
     const question = draft.trim();
@@ -83,6 +94,8 @@ export function ChatPanel({ t, lang, findingId, request, chat: given }: Props) {
   const topic = topics.find((x) => x.findingIds.includes(findingId ?? ""))?.id;
   const offered = (suggestions as Suggestion[]).filter((s) => s.topicId === topic);
   const { quota, turns } = state;
+  const last = turns[turns.length - 1];
+  const mun = munState({ mood: null, phase, busy: !!last && !last.answer && !last.error });
 
   const status = (turn: ChatTurn) => !turn.answer && !turn.error && t(turn.stage === "writing" ? "chat.writing" : "chat.searching");
 
@@ -129,14 +142,18 @@ export function ChatPanel({ t, lang, findingId, request, chat: given }: Props) {
       <p className="status" role="status">
         {turns.map((turn) => status(turn) || null)}
       </p>
-      {offered.length > 0 && (
+      {(offered.length > 0 || findingId) && (
         <div className="chat__suggestions">
-          <span>{t("chat.suggested")}</span>
+          {offered.length > 0 && <span>{t("chat.suggested")}</span>}
           {offered.map((s) => (
             <Button key={s.question} onClick={() => chat.suggest(s)}>
               {s.question}
             </Button>
           ))}
+          {findingId && (
+            // answers are in Vietnamese, so the question is too
+            <Button onClick={() => void chat.send(`${findingName(findingId, "vi")} là gì?`, findingId)}>{t("chat.ask_about", { name: findingName(findingId, lang) })}</Button>
+          )}
         </div>
       )}
       <div ref={widget} className="chat__widget" />
@@ -149,27 +166,34 @@ export function ChatPanel({ t, lang, findingId, request, chat: given }: Props) {
     </div>
   );
 
-  if (!phone) {
-    return (
-      <Card className="chat-card">
-        <h2 className="results__title">{t("chat.title")}</h2>
-        {body}
-      </Card>
-    );
-  }
+  // the box follows Mun in the document, so Tab goes from Mun into it
   return (
-    <div className="chat-card">
-      <Button
-        onClick={() => {
-          setOpen(true);
-          opened();
-        }}
-      >
-        {t("chat.open")}
-      </Button>
-      <Sheet open={open} onClose={() => setOpen(false)} title={t("chat.title")} closeLabel={t("chat.close")}>
-        {body}
-      </Sheet>
-    </div>
+    <>
+      <div className="mun-home" data-open={open && !phone}>
+        <button ref={button} type="button" className="mun-button" aria-label={t("chat.open")} aria-expanded={open} aria-controls={phone ? undefined : "mun-chat"} onClick={toggle}>
+          <MunFigure state={mun} />
+        </button>
+      </div>
+      {phone ? (
+        <Sheet className="mun-sheet" open={open} onClose={close} title={t("chat.title")} closeLabel={t("chat.close")}>
+          <span className="mun-perch">
+            <MunFigure state={mun} />
+          </span>
+          {body}
+        </Sheet>
+      ) : (
+        <section id="mun-chat" className="mun-panel" role="dialog" aria-labelledby="mun-chat-title" data-open={open}>
+          <header className="mun-panel__head">
+            <h2 id="mun-chat-title" className="mun-panel__title">
+              {t("chat.title")}
+            </h2>
+            <button type="button" className="icon-btn" aria-label={t("chat.close")} title={t("chat.close")} onClick={close}>
+              <X size={20} aria-hidden="true" />
+            </button>
+          </header>
+          <div className="mun-panel__body">{body}</div>
+        </section>
+      )}
+    </>
   );
 }

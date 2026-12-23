@@ -1,0 +1,275 @@
+/* Mun's drawing: which props show and how Mun moves in place, by data-state. */
+.mun-figure {
+  display: block;
+  filter: drop-shadow(0 6px 10px rgba(2, 8, 20, 0.35));
+}
+
+.mun-figure svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.mun-figure :is(.happy, .shut, .open, .p, .cart, .scope, .chart) {
+  display: none;
+}
+
+.mun-figure :is(.head, .tail, .eyes) {
+  transform-box: view-box;
+  transition: transform 0.2s;
+}
+
+.mun-figure .head {
+  transform-origin: 70px 92px;
+}
+
+.mun-figure .eyes {
+  transform-origin: 70px 56px;
+}
+
+.mun-figure .tail {
+  transform-origin: 96px 124px;
+  animation: mun-sway 3.2s ease-in-out infinite;
+}
+
+.mun-figure[data-blink] .eyes {
+  transform: scaleY(0.08);
+}
+
+.mun-figure :is(.paw, .p-heart, .p-wash, .beam) {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.mun-figure[data-state="listen"] .scope,
+.mun-figure[data-state="think"] .chart,
+.mun-figure[data-state="heart"] :is(.scope, .p-heart),
+.mun-figure[data-state="temp"] .p-temp,
+.mun-figure[data-state="wash"] .p-wash,
+.mun-figure[data-state="write"] :is(.chart, .p-pen),
+.mun-figure[data-state="torch"] .p-torch,
+.mun-figure[data-state="meow"] .open,
+.mun-figure[data-state="sleep"] .shut,
+.mun-figure[data-state="pet"] .happy {
+  display: inline;
+}
+
+.mun-figure:is([data-state="sleep"], [data-state="pet"]) .eyes {
+  display: none;
+}
+
+.mun-figure[data-state="listen"] .head {
+  animation: mun-lean 1.6s ease-in-out infinite;
+}
+
+.mun-figure[data-state="listen"] .scope {
+  animation: mun-tap 1.2s ease-in-out infinite;
+}
+
+.mun-figure[data-state="think"] .head {
+  transform: rotate(-9deg);
+}
+
+.mun-figure[data-state="oops"] .head {
+  transform: rotate(11deg);
+}
+
+.mun-figure[data-state="sleep"] .head {
+  transform: translateY(8px) rotate(6deg);
+}
+
+.mun-figure[data-state="sad"] .head {
+  transform: translateY(6px) rotate(-8deg);
+}
+
+.mun-figure[data-state="sad"] .tail {
+  animation: none;
+}
+
+.mun-figure[data-state="heart"] .p-heart {
+  animation: mun-throb 0.8s ease-in-out infinite;
+}
+
+.mun-figure[data-state="wash"] .p-wash {
+  animation: mun-rub 0.3s linear infinite;
+}
+
+.mun-figure[data-state="write"] .p-pen {
+  animation: mun-rub 0.35s linear infinite;
+}
+
+.mun-figure[data-state="torch"] .beam {
+  animation: mun-glow 1s ease-in-out infinite;
+}
+
+.mun-figure[data-state="walk"] .paw {
+  animation: mun-step 0.36s ease-in-out infinite;
+}
+
+.mun-figure[data-state="walk"] .paw2 {
+  animation-delay: -0.18s;
+}
+
+.mun-figure[data-state="walk"] .rig {
+  transform-box: view-box;
+  transform-origin: 70px 146px;
+  animation: mun-waddle 0.72s ease-in-out infinite;
+}
+
+.mun-figure[data-state="nod"] .head {
+  animation: mun-bow 0.5s ease-in-out 3;
+}
+
+@keyframes mun-sway {
+  50% {
+    transform: rotate(7deg);
+  }
+}
+
+@keyframes mun-lean {
+  50% {
+    transform: rotate(-7deg);
+  }
+}
+
+@keyframes mun-tap {
+  50% {
+    transform: translate(-5px, -3px);
+  }
+}
+
+@keyframes mun-throb {
+  30% {
+    transform: scale(1.25);
+  }
+}
+
+@keyframes mun-rub {
+  50% {
+    transform: translateX(4px);
+  }
+}
+
+@keyframes mun-glow {
+  50% {
+    opacity: 0.2;
+  }
+}
+
+@keyframes mun-step {
+  50% {
+    transform: translateY(-7px);
+  }
+}
+
+@keyframes mun-waddle {
+  25% {
+    rotate: -4deg;
+  }
+  75% {
+    rotate: 4deg;
+  }
+}
+
+@keyframes mun-bow {
+  50% {
+    transform: translateY(7px);
+  }
+}
+
+/* Mun is the button that opens the assistant */
+.mun-home {
+  position: fixed;
+  right: 16px;
+  bottom: 12px;
+  z-index: 8;
+  width: 112px;
+}
+
+/* beside the open box, so that it covers nothing in it */
+.mun-home[data-open="true"] {
+  right: 436px;
+}
+
+.mun-button {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-card);
+  background: none;
+  cursor: pointer;
+  touch-action: none;
+}
+
+/* the desktop box: not modal, the page stays usable; hidden rather than removed so the Turnstile box keeps its place */
+.mun-panel {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 7;
+  display: flex;
+  flex-direction: column;
+  width: 400px;
+  max-height: min(600px, calc(100dvh - 160px));
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--card);
+  box-shadow: 0 24px 60px -20px rgba(2, 8, 20, 0.6);
+}
+
+.mun-panel[data-open="false"] {
+  visibility: hidden;
+}
+
+.mun-panel__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px 10px 20px;
+  border-bottom: 1px solid var(--border);
+}
+
+.mun-panel__title {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.mun-panel__body {
+  overflow: auto;
+  padding: 14px 20px 18px;
+}
+
+/* on a phone Mun sits on the sheet's edge */
+.sheet.mun-sheet {
+  overflow: visible;
+  max-height: 82dvh;
+}
+
+.mun-sheet .sheet__panel {
+  max-height: 82dvh;
+}
+
+.mun-perch {
+  position: absolute;
+  top: -84px;
+  left: 14px;
+  width: 84px;
+  pointer-events: none;
+}
+
+@media (max-width: 799px) {
+  .mun-home {
+    width: 84px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mun-figure * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

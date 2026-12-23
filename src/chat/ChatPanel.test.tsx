@@ -17,8 +17,8 @@ const controller = (state: ChatState): Chat => ({
   suggest: () => undefined,
 });
 
-const panel = (state: ChatState, lang: "vi" | "en" = "vi") =>
-  renderToStaticMarkup(<ChatPanel t={makeT(lang)} lang={lang} findingId={undefined} request={null} chat={controller(state)} />);
+const panel = (state: ChatState, lang: "vi" | "en" = "vi", findingId?: string) =>
+  renderToStaticMarkup(<ChatPanel t={makeT(lang)} lang={lang} phase="idle" findingId={findingId} chat={controller(state)} />);
 
 describe("answers", () => {
   it("renders whatever the text is as text, and links only https", () => {
@@ -43,6 +43,17 @@ describe("answers", () => {
 });
 
 describe("ChatPanel", () => {
+  it("is opened by Mun, and starts closed", () => {
+    const html = panel({ turns: [] });
+    expect(html).toMatch(/<button[^>]*aria-label="Hỏi Mun"[^>]*aria-expanded="false"/);
+    expect(html).toContain('data-open="false"');
+  });
+
+  it("offers to ask about the selected finding", () => {
+    expect(panel({ turns: [] })).not.toContain("Hỏi về");
+    expect(panel({ turns: [] }, "vi", "pneumonia")).toContain("Hỏi về &quot;Viêm phổi&quot;");
+  });
+
   it("at 0 turns it says when they come back and the composer still works", () => {
     const html = panel({ turns: [], quota: { dayLeft: 0, monthLeft: 40, resetsAt: Date.parse("2026-12-23T00:00:00Z") } });
     expect(html).toContain("Hết lượt");
