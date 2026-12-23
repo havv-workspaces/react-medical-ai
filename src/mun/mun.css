@@ -15,12 +15,12 @@
   display: none;
 }
 
-.mun-figure :is(.head, .tail, .eyes) {
+.mun-figure :is(.mun-head, .tail, .eyes) {
   transform-box: view-box;
   transition: transform 0.2s;
 }
 
-.mun-figure .head {
+.mun-figure .mun-head {
   transform-origin: 70px 92px;
 }
 
@@ -59,7 +59,7 @@
   display: none;
 }
 
-.mun-figure[data-state="listen"] .head {
+.mun-figure[data-state="listen"] .mun-head {
   animation: mun-lean 1.6s ease-in-out infinite;
 }
 
@@ -67,19 +67,19 @@
   animation: mun-tap 1.2s ease-in-out infinite;
 }
 
-.mun-figure[data-state="think"] .head {
+.mun-figure[data-state="think"] .mun-head {
   transform: rotate(-9deg);
 }
 
-.mun-figure[data-state="oops"] .head {
+.mun-figure[data-state="oops"] .mun-head {
   transform: rotate(11deg);
 }
 
-.mun-figure[data-state="sleep"] .head {
+.mun-figure[data-state="sleep"] .mun-head {
   transform: translateY(8px) rotate(6deg);
 }
 
-.mun-figure[data-state="sad"] .head {
+.mun-figure[data-state="sad"] .mun-head {
   transform: translateY(6px) rotate(-8deg);
 }
 
@@ -117,7 +117,7 @@
   animation: mun-waddle 0.72s ease-in-out infinite;
 }
 
-.mun-figure[data-state="nod"] .head {
+.mun-figure[data-state="nod"] .mun-head {
   animation: mun-bow 0.5s ease-in-out 3;
 }
 

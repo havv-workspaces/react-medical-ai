@@ -61,7 +61,9 @@ export function ChatPanel({ t, lang, phase, findingId, chat: given }: Props) {
   const opened = () => void chat.open().catch(() => undefined);
   const close = () => {
     setOpen(false);
-    button.current?.focus();
+    // the focus goes back to Mun only if it was in the box, not if the reader is elsewhere on the page
+    const at = document.activeElement;
+    if (!at || at === document.body || at.closest(".mun-home, .mun-panel, .mun-sheet")) button.current?.focus();
   };
   const toggle = () => {
     if (open) return close();
@@ -74,7 +76,10 @@ export function ChatPanel({ t, lang, phase, findingId, chat: given }: Props) {
   // on the window: Esc must also work while the focus is on Mun, outside the box
   useEffect(() => {
     if (!open || phone) return;
-    const onEsc = (e: globalThis.KeyboardEvent) => e.key === "Escape" && closeRef.current();
+    const onEsc = (e: globalThis.KeyboardEvent) => {
+      // not the Esc that cancels a Vietnamese composition
+      if (e.key === "Escape" && !e.isComposing && !e.defaultPrevented) closeRef.current();
+    };
     window.addEventListener("keydown", onEsc);
     return () => window.removeEventListener("keydown", onEsc);
   }, [open, phone]);

@@ -40,3 +40,14 @@ test("the conversation is kept while the box is closed", async ({ page }) => {
   await mun(page).click();
   await expect(box(page).locator(".answer__text")).toBeVisible();
 });
+
+test("Esc from the page closes the box without pulling the focus away", async ({ page, isMobile }) => {
+  test.skip(isMobile || page.viewportSize()!.width < 800, "a phone has a modal sheet");
+  await page.goto("/");
+  await mun(page).click();
+  const more = page.getByRole("button", { name: "Xem đủ 18 dấu hiệu" });
+  await more.focus();
+  await page.keyboard.press("Escape");
+  await expect(box(page)).toBeHidden();
+  await expect(more).toBeFocused();
+});

@@ -25,7 +25,7 @@ export function MunFigure({ state, blink }: { state: MunState; blink?: boolean }
             <ellipse className="paw" cx="55" cy="141" rx="10" ry="6"/>
             <ellipse className="paw paw2" cx="85" cy="141" rx="10" ry="6"/>
           </g>
-          <g className="head">
+          <g className="mun-head">
             <path d="M70 28C96 28 108 44 108 62C108 80 92 90 70 90C48 90 32 80 32 62C32 44 44 28 70 28Z" fill="#6e7786"/>
             <g fill="#6e7786" stroke="rgba(0,0,0,.16)" strokeWidth="1.1">
               <path d="M38 45C36 34 43 27.5 53 29C57.5 30 59 33 57 36C51 35 45 38 41.5 47Z"/>
