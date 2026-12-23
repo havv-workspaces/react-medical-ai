@@ -26,13 +26,13 @@ const dicom = (name = "patient-a.dcm") => {
 const done: FilmResponse = { type: "done", png: new Blob(["png"], { type: "image/png" }), width: 300, height: 260, autoContrast: true };
 const tick = () => new Promise((r) => setTimeout(r, 0));
 
-function opener(timeoutMs?: number) {
+function opener(timeoutMs?: number, loadTimeoutMs?: number) {
   const workers: FakeWorker[] = [];
   const films = createFilmOpener(() => {
     const w = new FakeWorker();
     workers.push(w);
     return w as unknown as Worker;
-  }, timeoutMs);
+  }, timeoutMs, loadTimeoutMs);
   return { films, workers };
 }
 
@@ -83,15 +83,39 @@ describe("createFilmOpener", () => {
     await expect(run).rejects.toThrow("decoder_unavailable");
   });
 
-  it("calls a crashed or silent worker a broken file, and starts a new one", async () => {
+  it("blames the download, not the file, for anything that goes wrong before the decoder is ready", async () => {
     vi.useFakeTimers();
     try {
-      const { films, workers } = opener(1000);
+      const { films, workers } = opener(1000, 5000);
+      const lost = expect(films.open(dicom())).rejects.toThrow("decoder_unavailable");
+      await vi.advanceTimersByTimeAsync(0);
+      workers[0]!.onerror?.();
+      await lost;
+      let slow = "pending";
+      void films.open(dicom()).catch((e: Error) => (slow = e.message));
+      await vi.advanceTimersByTimeAsync(4999);
+      // the time allowed to decode has long passed: a slow download is not measured against it
+      expect(slow).toBe("pending");
+      await vi.advanceTimersByTimeAsync(1);
+      expect(slow).toBe("decoder_unavailable");
+      expect(workers.map((w) => w.terminated)).toEqual([true, true]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("calls a decoder that crashes or stays silent a broken file, and starts a new one", async () => {
+    vi.useFakeTimers();
+    try {
+      const { films, workers } = opener(1000, 5000);
       const crashed = expect(films.open(dicom())).rejects.toThrow("corrupt");
       await vi.advanceTimersByTimeAsync(0);
+      workers[0]!.answer({ type: "ready" });
       workers[0]!.onerror?.();
       await crashed;
       const silent = expect(films.open(dicom())).rejects.toThrow("corrupt");
+      await vi.advanceTimersByTimeAsync(0);
+      workers[1]!.answer({ type: "ready" });
       await vi.advanceTimersByTimeAsync(1000);
       await silent;
       expect(workers.map((w) => w.terminated)).toEqual([true, true]);

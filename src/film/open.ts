@@ -20,7 +20,8 @@ export async function isDicom(file: File): Promise<boolean> {
   }
 }
 
-export function createFilmOpener(spawn: () => Worker, timeoutMs = 60_000) {
+/** `loadTimeoutMs` covers fetching the decoder on a slow line, `timeoutMs` the decoding itself. */
+export function createFilmOpener(spawn: () => Worker, timeoutMs = 60_000, loadTimeoutMs = 300_000) {
   /** Ends the running job with this reason. */
   let cancel: ((reason: Error) => void) | null = null;
   const supersede = (why: string) => cancel?.(new DOMException(why, "AbortError"));
@@ -31,6 +32,8 @@ export function createFilmOpener(spawn: () => Worker, timeoutMs = 60_000) {
       if (file.size > MAX_FILE_BYTES) return Promise.reject(new Error("file_too_large"));
       return new Promise((resolve, reject) => {
         let worker: Worker | null = null;
+        let ready = false;
+        let timer: ReturnType<typeof setTimeout>;
         const end = () => {
           clearTimeout(timer);
           worker?.terminate();
@@ -40,21 +43,28 @@ export function createFilmOpener(spawn: () => Worker, timeoutMs = 60_000) {
           end();
           reject(reason);
         };
-        const timer = setTimeout(() => fail(new Error("corrupt")), timeoutMs);
+        const broken = () => fail(new Error(ready ? "corrupt" : "decoder_unavailable"));
+        timer = setTimeout(broken, loadTimeoutMs);
         cancel = fail;
         try {
           worker = spawn();
           worker.onmessage = ({ data }: MessageEvent<FilmResponse>) => {
+            if (data.type === "ready") {
+              ready = true;
+              clearTimeout(timer);
+              timer = setTimeout(broken, timeoutMs);
+              return;
+            }
             if (data.type === "error") return fail(new Error(data.code));
             end();
             const { png, width, height, autoContrast } = data;
             resolve({ file: new File([png], "film.png", { type: "image/png" }), width, height, autoContrast });
           };
-          worker.onerror = () => fail(new Error("corrupt"));
+          worker.onerror = broken;
           const request: FilmRequest = { file };
           worker.postMessage(request);
         } catch {
-          fail(new Error("corrupt"));
+          broken();
         }
       });
     },
