@@ -16,29 +16,44 @@ interface Props {
   /** Null until the scene has said how many slices there are. */
   slices: Slices | null;
   onSlices(s: Slices): void;
+  /** The 3D picture was turned by dragging it. */
+  onTurn(degrees: number): void;
   /** The browser took the drawing away, or could not start it. */
   onLost(): void;
 }
 
 /** The picture. It is hidden from assistive technology: the controls beside it reach everything it does. */
-export function CtStage({ t, volume, view, win, look, turn, cut, slices, onSlices, onLost }: Props) {
+export function CtStage({ t, volume, view, win, look, turn, cut, slices, onSlices, onTurn, onLost }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const [scene, setScene] = useState<Scene | null>(null);
-  const out = useRef({ onSlices, onLost });
-  out.current = { onSlices, onLost };
+  const out = useRef({ onSlices, onTurn, onLost });
+  out.current = { onSlices, onTurn, onLost };
+  /** What a new scene starts with, so that it never shows the defaults first. */
+  const start = useRef({ view, win, look, turn, cut });
+  start.current = { view, win, look, turn, cut };
 
   useEffect(() => {
     let over = false;
     let made: Scene | null = null;
-    createScene(host.current!, { slices: (s) => over || out.current.onSlices(s), lost: () => over || out.current.onLost() }).then(
-      async (next) => {
-        if (over) return next.dispose();
-        made = next;
-        await next.show(volume);
-        if (!over) setScene(next);
-      },
-      () => over || out.current.onLost(),
-    );
+    const begin = async () => {
+      const next = await createScene(host.current!, {
+        slices: (s) => over || out.current.onSlices(s),
+        turn: (degrees) => over || out.current.onTurn(degrees),
+        lost: () => over || out.current.onLost(),
+      });
+      if (over) return next.dispose();
+      made = next;
+      const s = start.current;
+      next.setView(s.view);
+      next.setWindow(s.win);
+      next.setLook(s.look);
+      next.setTurn(s.turn);
+      next.setCut(s.cut);
+      await next.show(volume);
+      if (!over) setScene(next);
+    };
+    // no WebGL, not enough graphics memory: the page is told, never left with a black box
+    begin().catch(() => over || out.current.onLost());
     return () => {
       over = true;
       made?.dispose();
@@ -55,5 +70,5 @@ export function CtStage({ t, volume, view, win, look, turn, cut, slices, onSlice
     if (slices) for (const p of PLANES) scene?.setSlice(p, slices[p].slice);
   }, [scene, slices]);
 
-  return <div ref={host} className="ct-host" />;
+  return <div ref={host} className="ct-host" role="group" aria-label={t("ct.stage")} tabIndex={-1} />;
 }

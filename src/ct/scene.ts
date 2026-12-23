@@ -10,7 +10,7 @@ export interface Scene {
   setWindow(w: Win): void;
   setLook(l: Look): void;
   setSlice(p: Plane, slice: number): void;
-  /** 0..359, 0 is from the front. */
+  /** 0..359, 0 is from the front; a new value also sets the picture upright. */
   setTurn(degrees: number): void;
   /** 0 is whole, up to 90 cut away from the front. */
   setCut(percent: number): void;
@@ -28,7 +28,7 @@ export function max3dTexture(): number | null {
   return max;
 }
 
-export async function createScene(host: HTMLElement, on: { slices(s: Slices): void; lost(): void }): Promise<Scene> {
+export async function createScene(host: HTMLElement, on: { slices(s: Slices): void; turn(degrees: number): void; lost(): void }): Promise<Scene> {
   const listeners = new AbortController();
   const boxes: HTMLElement[] = [];
   const viewers: Niivue[] = [];
@@ -66,6 +66,8 @@ export async function createScene(host: HTMLElement, on: { slices(s: Slices): vo
     });
     viewers.push(nv);
     await nv.attachToCanvas(canvas);
+    // NiiVue puts it in the tab order; it is hidden from assistive technology and the sliders do its work
+    canvas.tabIndex = -1;
     return { nv, box };
   }
 
@@ -95,6 +97,7 @@ export async function createScene(host: HTMLElement, on: { slices(s: Slices): vo
   let win: Win = { level: 0, width: 1 };
   let look: Look = "lung";
   let turn = 0;
+  let cut = 0;
 
   const counts = (): Record<Plane, number> => {
     const d = planes.volumes[0]!.dimsRAS!;
@@ -109,6 +112,15 @@ export async function createScene(host: HTMLElement, on: { slices(s: Slices): vo
     if (planes.volumes.length) on.slices(current());
   };
   planes.onLocationChange = moved;
+  // a drag turns the 3D picture: the slider follows
+  solid.onAzimuthElevationChange = (azimuth) => {
+    const degrees = (((Math.round(azimuth) - 180) % 360) + 360) % 360;
+    if (degrees === turn) return;
+    turn = degrees;
+    on.turn(degrees);
+  };
+  // the wheel would zoom or move the cut behind the sliders' backs; kept from the canvas, it scrolls the page
+  deep.box.addEventListener("wheel", (e) => e.stopPropagation(), { capture: true, signal: listeners.signal });
 
   const paintWindow = () => {
     const image = planes.volumes[0];
@@ -128,7 +140,12 @@ export async function createScene(host: HTMLElement, on: { slices(s: Slices): vo
     image.cal_max = max;
     solid.setColormap(image.id, look);
   };
-  const paintTurn = () => solid.setRenderAzimuthElevation((180 + turn) % 360, 0);
+  const paintTurn = () => {
+    if (solid.volumes.length) solid.setRenderAzimuthElevation((180 + turn) % 360, 0);
+  };
+  const paintCut = () => {
+    if (solid.volumes.length) solid.setClipPlane(cut > 0 ? [0.5 - cut / 100, 180, 0] : [2, 180, 0]);
+  };
   const layout = () => {
     flat.box.hidden = view === "solid";
     deep.box.hidden = view !== "all" && view !== "solid";
@@ -150,6 +167,7 @@ export async function createScene(host: HTMLElement, on: { slices(s: Slices): vo
       paintWindow();
       paintLook();
       paintTurn();
+      paintCut();
       layout();
       moved();
     },
@@ -176,11 +194,13 @@ export async function createScene(host: HTMLElement, on: { slices(s: Slices): vo
       moved();
     },
     setTurn(degrees) {
+      if (degrees === turn) return;
       turn = degrees;
       paintTurn();
     },
     setCut(percent) {
-      solid.setClipPlane(percent > 0 ? [0.5 - percent / 100, 180, 0] : [2, 180, 0]);
+      cut = percent;
+      paintCut();
     },
     dispose() {
       if (import.meta.env.MODE === "e2e") delete (window as { __ct?: unknown }).__ct;
@@ -199,7 +219,9 @@ export async function createScene(host: HTMLElement, on: { slices(s: Slices): vo
       brightest(): [number, number] | null {
         planes.drawScene();
         const gl = planes.gl;
-        const [left, top, width, height] = layoutFor(view).find((t) => t.sliceType === 0)!.position;
+        const axial = layoutFor(view).find((t) => t.sliceType === 0);
+        if (!axial) return null;
+        const [left, top, width, height] = axial.position;
         const w = Math.floor(gl.canvas.width * width);
         const h = Math.floor(gl.canvas.height * height);
         const pixels = new Uint8Array(w * h * 4);
