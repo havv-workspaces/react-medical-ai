@@ -1,0 +1,9 @@
+Sample CT "ct-lidc-0001"
+
+Credit:  Armato III và cộng sự (2015), Data From LIDC-IDRI, The Cancer Imaging Archive, ca LIDC-IDRI-0001
+Source:  https://doi.org/10.7937/K9/TCIA.2015.LO9QL9SX
+Licence: CC BY 3.0, https://creativecommons.org/licenses/by/3.0/
+
+Modified: converted from DICOM to NIfTI, values clipped to -1024..3071 HU, and each 2x2 pixels of a slice
+averaged (256x256). On screen the image may be reduced further, and for the 3D view what is outside the body is
+hidden.

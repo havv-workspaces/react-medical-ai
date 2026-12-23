@@ -1,0 +1,8 @@
+Sample CT "ct-s1100" and "ct-s1100-2mm"
+
+Credit:  Jakob Wasserthal, TotalSegmentator CT dataset 2.0.1, ca s1100
+Source:  https://doi.org/10.5281/zenodo.10047263
+Licence: CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
+
+Modified: header text removed and the file recompressed; "ct-s1100-2mm" is also resampled from 1.5 mm to 2 mm
+voxels. On screen the image may be reduced further, and for the 3D view what is outside the body is hidden.
