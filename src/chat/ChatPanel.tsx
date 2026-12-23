@@ -1,6 +1,6 @@
 import "./chat.css";
 import { Button, Sheet } from "@workspaces/shared";
-import { X } from "lucide-react";
+import { ChevronRight, X } from "lucide-react";
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent, type KeyboardEvent } from "react";
 import suggestions from "../../vendor/rust-medical-ai/contracts/suggestions.json";
 import topics from "../../vendor/rust-medical-ai/contracts/topics.json";
@@ -59,6 +59,13 @@ export function ChatPanel({ t, lang, phase, findingId, chat: given }: Props) {
   const phone = usePhone();
   const button = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLElement>(null);
+
+  // a new question lands above the suggestions, which may be all the box was showing
+  const newest = useRef<HTMLLIElement>(null);
+  const asked = state.turns[state.turns.length - 1]?.id;
+  useEffect(() => {
+    newest.current?.scrollIntoView({ block: "nearest" });
+  }, [asked]);
 
   const opened = () => void chat.open().catch(() => undefined);
   const close = () => {
@@ -120,7 +127,7 @@ export function ChatPanel({ t, lang, phase, findingId, chat: given }: Props) {
       </p>
       <ul className="chat__turns">
         {turns.map((turn) => (
-          <li key={turn.id} className="chat__turn">
+          <li key={turn.id} ref={turn.id === asked ? newest : undefined} className="chat__turn">
             <p className="chat__question">
               <span className="chat__you">{t("chat.you")}:</span> {turn.question}
             </p>
@@ -155,11 +162,12 @@ export function ChatPanel({ t, lang, phase, findingId, chat: given }: Props) {
           {offered.map((s) => (
             <Button key={s.question} onClick={() => chat.suggest(s)}>
               {s.question}
+              <ChevronRight size={18} aria-hidden="true" />
             </Button>
           ))}
           {findingId && (
             // answers are in Vietnamese, so the question is too
-            <Button onClick={() => void chat.send(`${findingName(findingId, "vi")} là gì?`, findingId)}>{t("chat.ask_about", { name: findingName(findingId, lang) })}</Button>
+            <Button className="chat__ask" onClick={() => void chat.send(`${findingName(findingId, "vi")} là gì?`, findingId)}>{t("chat.ask_about", { name: findingName(findingId, lang) })}</Button>
           )}
         </div>
       )}

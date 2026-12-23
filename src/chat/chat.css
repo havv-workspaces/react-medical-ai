@@ -5,59 +5,135 @@
 }
 
 .chat__quota {
+  margin: 0;
+  font-size: 0.875rem;
   font-weight: 600;
 }
 
-.chat__turns {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
+.chat .note {
+  margin: 0;
+}
+
+.chat__turns:empty {
+  display: none;
+}
+
+.chat__turn {
+  margin-top: 10px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
 }
 
 .chat__question {
+  margin: 0;
+  font-weight: 600;
   overflow-wrap: anywhere;
 }
 
 .chat__you {
-  font-weight: 700;
+  display: block;
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 400;
 }
 
 .answer__text {
+  margin: 8px 0 0;
+  line-height: 1.65;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 
 .answer__sources {
+  margin-top: 12px;
   color: var(--muted);
   font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.answer__sources li {
+  margin-top: 4px;
 }
 
 .answer__sources a {
   color: var(--accent-text);
 }
 
-.chat__vote,
-.chat__suggestions {
+.chat__vote {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 4px;
+  margin: 8px 0 0 -10px;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.chat__vote .btn {
+  padding-inline: 10px;
+  border-color: transparent;
+  background: none;
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+
+.chat__suggestions {
+  display: flex;
+  flex-direction: column;
+  margin-top: 10px;
+}
+
+.chat__suggestions > span {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+/* suggested questions read as a list, not as a stack of buttons */
+.chat__suggestions .btn:not(.chat__ask) {
+  justify-content: space-between;
+  padding: 9px 0;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  background: none;
+  font-weight: 400;
+  line-height: 1.45;
+  text-align: left;
+}
+
+.chat__suggestions .btn:not(.chat__ask):hover:not(:disabled) {
+  background: none;
+  color: var(--accent-text);
+}
+
+.chat__suggestions svg {
+  flex: none;
+  color: var(--muted);
+}
+
+.chat__ask {
+  margin-top: 14px;
 }
 
 .chat__form {
   display: flex;
   align-items: flex-end;
   gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
 }
 
 .chat__form textarea {
   flex: 1;
   min-width: 0;
-  padding: 8px;
+  min-height: 64px;
+  padding: 9px 12px;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-control);
   background: var(--card);
   color: var(--text);
   font: inherit;
+  line-height: 1.45;
   resize: vertical;
 }
