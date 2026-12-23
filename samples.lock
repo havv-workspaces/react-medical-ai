@@ -5,8 +5,8 @@
     {
       "id": "ct-s1100",
       "feature": "ct-sample",
-      "sha256": "d0933c37ce2c945b60ab8a6dc0871e94e7c3f52442afa498198e5a619ad21c1d",
-      "bytes": 19557220,
+      "sha256": "a3a50e9cb1b91618ef07b866769b36d5aeadee94b3ad374c1056117f7ffa45a1",
+      "bytes": 19557219,
       "license": {
         "spdx": "CC-BY-4.0",
         "file": "licenses/ct-s1100.LICENSE"
@@ -15,8 +15,8 @@
     {
       "id": "ct-s1100-2mm",
       "feature": "ct-sample",
-      "sha256": "31e42866bbba2970f7d8766e76c0397e5702ed4f7f1b1688f01ac863099d6b2b",
-      "bytes": 8079161,
+      "sha256": "da5096e365e6d4b0842d9fef07beefff59474a279137b2935ae992f9746649bc",
+      "bytes": 8079167,
       "license": {
         "spdx": "CC-BY-4.0",
         "file": "licenses/ct-s1100.LICENSE"
@@ -25,8 +25,8 @@
     {
       "id": "ct-lidc-0001",
       "feature": "ct-sample",
-      "sha256": "9b31908febc70c3da104d77f56adf4e7468c15e8aac6afe08c80708ae55c53af",
-      "bytes": 8849681,
+      "sha256": "2308f15131e954e996eda4f83bd65260cfe25ae9e1af018ee7653a159a7a06da",
+      "bytes": 8849698,
       "license": {
         "spdx": "CC-BY-3.0",
         "file": "licenses/ct-lidc-0001.LICENSE"

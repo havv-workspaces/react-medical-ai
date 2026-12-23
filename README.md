@@ -26,7 +26,9 @@ wasm-pack build crates/film-wasm --target web --release
 # in python/apps/medical-ai/training
 uv run python -m cxr.export
 uv run python -m cxr.golden
-# here
+# the two sample CTs; where their source files come from: the Python repo's README
+cd .. && uv run python samples/make.py <samples folder> out/samples
+# here (SKIP_MODELS=1 builds without the model and the sample CTs)
 pnpm install --ignore-workspace
 pnpm build
 pnpm preview        # http://localhost:4210
