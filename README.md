@@ -10,7 +10,7 @@ does not log questions or answers. Suggested questions carry their answers in th
 A chest X-ray DICOM file (CR, or DX For Presentation) can be dropped too: the page shows the film, asks whether it is
 a frontal chest film, upright and not mirrored, and only then scores it. The file is turned into a PNG in memory by
 `film` of the Rust repo (kinds read and refused: its README); no tag is shown, logged or sent. The decoder,
-`medical_ai_film_wasm_bg.wasm` (984,723 bytes, 408,700 gzipped, 2026-12-23), is fetched on the first DICOM file only.
+`medical_ai_film_wasm_bg.wasm` (984,880 bytes, 407,152 gzipped with `gzip -9`, 2026-12-23), is fetched on the first DICOM file only.
 
 **For research and learning only. Not a substitute for a doctor.** The model does not detect tuberculosis and has not
 been evaluated by us on an outside test set. A score is not the probability of disease.

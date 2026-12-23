@@ -126,7 +126,8 @@ export function useMun({ phase, errorCode, turns, open, phone, panel }: Props): 
     let shut = 0;
     const routines = window.setInterval(() => {
       const now = live.current;
-      if (now.mood || now.dragging || (now.state !== "wait" && now.state !== "ready")) return;
+      // at the confirm question nothing moves: a stroll would carry Mun over the answers
+      if (now.mood || now.dragging || now.phase === "confirm" || (now.state !== "wait" && now.state !== "ready")) return;
       const routine = ROUTINES[turn++ % ROUTINES.length]!;
       now.feel(routine);
       if (routine !== "walk" || now.open) return;

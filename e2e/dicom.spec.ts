@@ -207,3 +207,12 @@ test("Mun says nothing over the film while it is being checked", async ({ page }
   await answer(page);
   await expect(bubble).not.toHaveAttribute("data-off");
 });
+
+test("Mun does not go for a walk over the answers", async ({ page }) => {
+  await page.goto("/");
+  await chooseDicom(page, "film.dcm", dicom("plain12"));
+  await expect(ask(page)).toBeVisible();
+  // past the first routine, which is the walk; a walking Mun has no bubble in the page
+  await page.waitForTimeout(8000);
+  await expect(page.locator(".mun-home .mun-bubble")).toHaveCount(1, { timeout: 100 });
+});
