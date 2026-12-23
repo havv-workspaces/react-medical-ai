@@ -1,14 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { createCxrClient, MAX_FILE_BYTES } from "./client";
-import type { CxrRequest, CxrResponse, CxrResult } from "./types";
+import type { AnalyseRequest, CxrRequest, CxrResponse, CxrResult } from "./types";
 
 class FakeWorker {
   onmessage: ((e: MessageEvent<CxrResponse>) => void) | null = null;
   onerror: (() => void) | null = null;
-  sent: CxrRequest[] = [];
+  sent: AnalyseRequest[] = [];
   terminated = false;
+  warms: CxrRequest[] = [];
   postMessage(m: CxrRequest) {
-    this.sent.push(m);
+    if (m.type === "warm") this.warms.push(m);
+    else this.sent.push(m);
   }
   terminate() {
     this.terminated = true;
@@ -82,6 +84,28 @@ describe("createCxrClient", () => {
     await tick();
     expect(workers[0]!.sent).toHaveLength(1);
     await expect(cxr.analyse(png, () => undefined)).rejects.toThrow("file_too_large");
+  });
+
+  it("warms a worker that the next file then uses", async () => {
+    const { cxr, workers } = client();
+    cxr.warm();
+    expect(workers[0]!.warms).toEqual([{ type: "warm", forceWasm: false }]);
+    void cxr.analyse(file(PNG), () => undefined).catch(() => undefined);
+    await tick();
+    expect(workers).toHaveLength(1);
+    expect(workers[0]!.sent).toHaveLength(1);
+  });
+
+  it("drops a worker whose warm-up failed, unless a file is already waiting on it", async () => {
+    const { cxr, workers } = client();
+    cxr.warm();
+    workers[0]!.answer({ type: "warm_failed" });
+    expect(workers[0]!.terminated).toBe(true);
+    cxr.warm();
+    void cxr.analyse(file(PNG), () => undefined).catch(() => undefined);
+    await tick();
+    workers[1]!.answer({ type: "warm_failed" });
+    expect(workers[1]!.terminated).toBe(false);
   });
 
   it("drops_stale_result", async () => {

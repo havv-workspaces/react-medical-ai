@@ -353,3 +353,67 @@
     animation: none;
   }
 }
+
+/* The question about an opened DICOM film: under the picture, which is shortened so both answers show */
+.stage:has(~ .confirm) {
+  --stage-h: clamp(340px, calc(100dvh - 440px), 760px);
+}
+
+.confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 16px;
+}
+
+.confirm h2 {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.4;
+  text-wrap: balance;
+}
+
+.confirm__auto {
+  display: flex;
+  gap: 10px;
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: color-mix(in srgb, var(--warn) 8%, var(--bg));
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+
+.confirm__auto svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--warn);
+}
+
+.confirm__go {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.confirm__printed {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+@media (max-width: 799px) {
+  .stage:has(~ .confirm) {
+    --stage-h: min(36dvh, 340px);
+  }
+
+  .confirm h2 {
+    font-size: 1.125rem;
+  }
+
+  .confirm__go .btn {
+    flex: 1 1 100%;
+  }
+}

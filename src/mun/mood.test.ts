@@ -11,6 +11,10 @@ describe("munState", () => {
     expect([at("idle"), at("working"), at("done"), at("error"), at("done", true), at("working", true)]).toEqual(["wait", "listen", "ready", "oops", "think", "listen"]);
   });
 
+  it("waits at the confirm question as it does before a file", () => {
+    expect(munState({ mood: null, phase: "confirm", busy: false })).toBe(munState({ mood: null, phase: "idle", busy: false }));
+  });
+
   it("a passing mood wins", () => {
     expect(munState({ mood: "meow", phase: "working", busy: true })).toBe("meow");
   });

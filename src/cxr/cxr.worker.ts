@@ -4,7 +4,7 @@
 import { browserDeps, chooseRuntime, detectRuntimeEnv, loadModel, ortUrl, SessionCache, withGpuLock, type OrtLike, type Runtime } from "@workspaces/shared/ml";
 import init, { cxrMap, prepareCxr, scoreCxr } from "../../vendor/wasm/medical_ai_imgcore_wasm.js";
 import { analyseImage, codeOf, loadCodeOf } from "./run";
-import type { CxrProgress, CxrRequest, CxrResponse, CxrScore } from "./types";
+import type { AnalyseRequest, CxrProgress, CxrRequest, CxrResponse, CxrScore } from "./types";
 
 const MODEL_ID = "cxr-densenet121";
 const MAX_PIXELS = 50_000_000;
@@ -67,16 +67,32 @@ async function decode(file: File) {
   }
 }
 
-async function handle({ id, file, forceWasm }: CxrRequest): Promise<void> {
+/** The newest file asked for, so that a download started by the warm-up shows under it. */
+let latest: number | null = null;
+
+async function loadEngine(forceWasm: boolean) {
+  engine ??= startEngine(forceWasm);
+  const loaded = await engine;
+  await loaded.sessions.warm(MODEL_ID);
+  return loaded;
+}
+
+async function warm(forceWasm: boolean): Promise<void> {
+  report = (progress) => latest !== null && post({ id: latest, type: "progress", progress });
+  try {
+    await loadEngine(forceWasm);
+  } catch {
+    // the real analysis will try again and say what is wrong
+    engine = null;
+    post({ type: "warm_failed" });
+  }
+}
+
+async function handle({ id, file, forceWasm }: AnalyseRequest): Promise<void> {
   report = (progress) => post({ id, type: "progress", progress });
   try {
     // download, verify and build the session before the image is decoded
-    const { runtime, sessions } = await (async () => {
-      engine ??= startEngine(forceWasm);
-      const loaded = await engine;
-      await loaded.sessions.warm(MODEL_ID);
-      return loaded;
-    })().catch((e: unknown) => {
+    const { runtime, sessions } = await loadEngine(forceWasm).catch((e: unknown) => {
       throw new Error(loadCodeOf(e));
     });
     const result = await withGpuLock({ locks: navigator.locks, gpu: runtime.mode === "gpu", onWaiting: () => undefined }, () =>
@@ -104,5 +120,7 @@ async function handle({ id, file, forceWasm }: CxrRequest): Promise<void> {
 // one job at a time: a newer file waits for the running one, whose result the page then ignores
 let queue: Promise<void> = Promise.resolve();
 self.onmessage = (e: MessageEvent<CxrRequest>) => {
-  queue = queue.then(() => handle(e.data));
+  const request = e.data;
+  if (request.type !== "warm") latest = request.id;
+  queue = queue.then(() => (request.type === "warm" ? warm(request.forceWasm) : handle(request)));
 };

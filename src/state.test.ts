@@ -42,6 +42,14 @@ describe("screen state", () => {
     expect(run({ type: "start", job: 1 }, { type: "done", job: 1, result: quiet })).toMatchObject({ selected: 1, overlay: false });
   });
 
+  it("asks before scoring an opened film, and only for the newest file", () => {
+    const opening = run({ type: "start", job: 2 });
+    expect(reducer(opening, { type: "opened", job: 1, autoContrast: true })).toBe(opening);
+    const asking = reducer(opening, { type: "opened", job: 2, autoContrast: true });
+    expect(asking).toMatchObject({ phase: "confirm", autoContrast: true });
+    expect(reducer(asking, { type: "start", job: 3 })).toMatchObject({ phase: "working" });
+  });
+
   it("keeps the code of a failure", () => {
     expect(run({ type: "start", job: 1 }, { type: "failed", job: 1, code: "not_grayscale" })).toMatchObject({ phase: "error", code: "not_grayscale" });
   });

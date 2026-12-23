@@ -8,6 +8,8 @@ import { Header } from "./components/Header";
 import { createCxrClient, type CxrClient } from "./cxr/client";
 import { codeOf } from "./cxr/run";
 import type { CxrProgress } from "./cxr/types";
+import { ConfirmFilm } from "./film/ConfirmFilm";
+import { createFilmOpener, isDicom } from "./film/open";
 import { detectLang, findingName, makeT, saveLang, type Lang, type Translate } from "./i18n";
 import { InfluenceOverlay } from "./result/InfluenceOverlay";
 import { ReadOut } from "./result/ReadOut";
@@ -19,11 +21,14 @@ const ChatPanel = lazy(() => import("./chat/ChatPanel").then((m) => ({ default: 
 
 // one worker for the page's life (module level: StrictMode's double effects must not close it)
 let client: CxrClient | undefined;
+const cxr = () => (client ??= createCxrClient(spawn, { forceWasm: forceWasm() }));
 
 /** Only the e2e build reads `?backend=wasm`; the production build drops the branch. */
 const forceWasm = () => import.meta.env.MODE === "e2e" && new URLSearchParams(location.search).get("backend") === "wasm";
 
 const spawn = () => new Worker(new URL("./cxr/cxr.worker.ts", import.meta.url), { type: "module" });
+
+const films = createFilmOpener(() => new Worker(new URL("./film/film.worker.ts", import.meta.url), { type: "module" }));
 
 function progressText(t: Translate, progress: CxrProgress): string {
   if (progress.stage !== "download") return t(`progress.${progress.stage}`);
@@ -34,7 +39,10 @@ export default function App() {
   const [lang, setLang] = useState<Lang>(detectLang);
   const [theme, setTheme] = useTheme();
   const [state, dispatch] = useReducer(reducer, initialState);
-  const [image, setImage] = useState<{ file: File; url: string } | null>(null);
+  /** What the stage shows and the model reads; `derived`: the PNG this page made from a DICOM file. */
+  const [image, setImage] = useState<{ file: File; url: string; derived: boolean } | null>(null);
+  /** The file the visitor chose, for opening it again. */
+  const [chosen, setChosen] = useState<File | null>(null);
   const toast = useToast();
   const jobs = useRef(0);
   const picker = useRef<{ pick(): void; focus(): void }>(null);
@@ -52,23 +60,49 @@ export default function App() {
     saveLang(next);
     setLang(next);
   };
-  const analyse = (file: File) => {
-    const job = ++jobs.current;
+  // a new job: news of any earlier file is ignored from here on
+  const begin = () => {
     // the button that was pressed is about to be replaced: keep the keyboard in the viewer
     picker.current?.focus();
+    return ++jobs.current;
+  };
+  const failed = (job: number) => (e: unknown) => {
+    if (e instanceof DOMException && e.name === "AbortError") return;
+    dispatch({ type: "failed", job, code: codeOf(e) });
+  };
+  const show = (file: File, derived: boolean) => setImage({ file, url: URL.createObjectURL(file), derived });
+  const analyse = (job: number, file: File, derived: boolean) => {
     dispatch({ type: "start", job });
-    client ??= createCxrClient(spawn, { forceWasm: forceWasm() });
-    client.analyse(file, (progress) => dispatch({ type: "progress", job, progress })).then(
-      (result) => dispatch({ type: "done", job, result }),
-      (e: unknown) => {
-        if (e instanceof DOMException && e.name === "AbortError") return;
-        dispatch({ type: "failed", job, code: codeOf(e) });
-      },
-    );
+    cxr()
+      .analyse(file, (progress) => dispatch({ type: "progress", job, progress }), { derived })
+      .then((result) => dispatch({ type: "done", job, result }), failed(job));
+  };
+  const open = (job: number, file: File) => {
+    setImage(null);
+    dispatch({ type: "start", job });
+    dispatch({ type: "progress", job, progress: { stage: "open" } });
+    films.open(file).then((film) => {
+      if (job !== jobs.current) return;
+      show(film.file, true);
+      dispatch({ type: "opened", job, autoContrast: film.autoContrast });
+      cxr().warm();
+    }, failed(job));
   };
   const onFile = (file: File) => {
-    setImage({ file, url: URL.createObjectURL(file) });
-    analyse(file);
+    const job = begin();
+    films.dispose();
+    void isDicom(file).then((dicom) => {
+      if (job !== jobs.current) return;
+      setChosen(file);
+      if (dicom) return open(job, file);
+      show(file, false);
+      analyse(job, file, false);
+    });
+  };
+  const retry = () => {
+    if (state.phase !== "error" || !chosen) return;
+    if (state.code === "decoder_unavailable") open(begin(), chosen);
+    else if (image) analyse(begin(), image.file, image.derived);
   };
 
   const result = state.phase === "done" ? state.result : null;
@@ -90,22 +124,24 @@ export default function App() {
                     <span>{t(`error.${state.code}`)}</span>
                   </p>
                   <div>
-                    {retryable(state.code) && image && (
-                      <Button variant="primary" onClick={() => analyse(image.file)}>
+                    {retryable(state.code) && (
+                      <Button variant="primary" onClick={retry}>
                         <RotateCcw size={18} aria-hidden="true" /> {t("retry")}
                       </Button>
                     )}
-                    <Button variant={retryable(state.code) && image ? undefined : "primary"} onClick={pick}>
+                    <Button variant={retryable(state.code) ? undefined : "primary"} onClick={pick}>
                       <ImageUp size={18} aria-hidden="true" /> {t("drop.another")}
                     </Button>
                   </div>
                 </div>
-              ) : image && state.phase !== "idle" ? (
+              ) : state.phase !== "idle" ? (
                 <>
-                  <div className="frame" style={frame}>
-                    <img src={image.url} alt={t("image.alt")} />
-                    {result && state.overlay && <InfluenceOverlay map={result.maps[state.selected]!} crop={result.crop} width={result.width} height={result.height} />}
-                  </div>
+                  {image && (
+                    <div className="frame" style={frame}>
+                      <img src={image.url} alt={t("image.alt")} />
+                      {result && state.overlay && <InfluenceOverlay map={result.maps[state.selected]!} crop={result.crop} width={result.width} height={result.height} />}
+                    </div>
+                  )}
                   {state.phase === "working" && (
                     <div className="prog">
                       {/* the status line below says the same to screen readers */}
@@ -121,6 +157,7 @@ export default function App() {
                 </>
               ) : undefined}
             </DropZone>
+            {state.phase === "confirm" && image && <ConfirmFilm key={image.url} t={t} autoContrast={state.autoContrast} onYes={() => analyse(begin(), image.file, true)} onNo={pick} />}
             <p className="sr-only" role="status">
               {state.phase === "working" && progressText(t, state.progress)}
             </p>

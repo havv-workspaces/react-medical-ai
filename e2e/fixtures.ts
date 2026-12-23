@@ -77,3 +77,21 @@ export async function drop(page: Page, name: string, buffer: Buffer): Promise<vo
   );
   await page.dispatchEvent("body", "drop", { dataTransfer: data });
 }
+
+const dicomDir = fileURLToPath(new URL("../../../../rust/apps/medical-ai/tests/dicom/", import.meta.url));
+
+/** A synthetic file committed in the Rust repo (tests/dicom/make.py). */
+export const dicom = (name: string): Buffer => readFileSync(`${dicomDir}${name}.dcm`);
+
+/** The PNG export of an accepted synthetic file: pydicom's grey, not the page's. */
+export function dicomExport(name: string): Buffer {
+  const { width, height } = JSON.parse(readFileSync(`${dicomDir}${name}.json`, "utf8")) as { width: number; height: number };
+  const grey = readFileSync(`${dicomDir}${name}.grey.bin`);
+  const rgba = new Uint8Array(width * height * 4);
+  for (let i = 0; i < grey.length; i++) rgba.set([grey[i]!, grey[i]!, grey[i]!, 255], i * 4);
+  return png(rgba, width, height);
+}
+
+export async function chooseDicom(page: Page, name: string, buffer: Buffer): Promise<void> {
+  await page.getByTestId("file-input").setInputFiles({ name, mimeType: "application/dicom", buffer });
+}

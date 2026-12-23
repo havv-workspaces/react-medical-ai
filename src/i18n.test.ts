@@ -16,6 +16,14 @@ const FIXED = {
     "The image has colour, so it does not look like an original X-ray. Use the original file instead of a phone photo.",
   ],
   local_only: ["Ảnh được xử lý trên máy bạn và không được gửi đi.", "Your image is processed on your device and is not sent anywhere."],
+  "film.ask": ["Đây có phải phim ngực thẳng, đúng chiều và không bị lật?", "Is this a frontal chest film, upright and not mirrored?"],
+  "film.yes": ["Đúng, tính điểm", "Yes, compute scores"],
+  "film.no": ["Không, chọn phim khác", "No, choose another film"],
+  "film.auto": [
+    "Độ sáng ghi trong tệp không dùng được nên trang tự chỉnh. Điểm có thể khác bản ảnh do bệnh viện xuất.",
+    "The brightness stored in the file was not usable, so it was set automatically. Scores may differ from the hospital's exported image.",
+  ],
+  "film.printed": ["Nếu trên phim có in tên, phần đó cũng chỉ nằm trên máy bạn.", "If a name is printed on the film, it also stays on your device."],
 } as const;
 
 describe("copy", () => {

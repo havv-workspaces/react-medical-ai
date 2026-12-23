@@ -1,6 +1,6 @@
 // The page's side of the inference worker. It refuses a wrong or oversized file before anything is decoded,
 // and only ever delivers the newest job: an older one is rejected with AbortError.
-import type { CxrErrorCode, CxrProgress, CxrRequest, CxrResponse, CxrResult } from "./types";
+import type { AnalyseRequest, CxrErrorCode, CxrProgress, CxrResponse, CxrResult, WarmRequest } from "./types";
 
 export const MAX_FILE_BYTES = 30 * 1024 * 1024;
 
@@ -49,7 +49,10 @@ export function createCxrClient(spawn: () => Worker, options: { forceWasm?: bool
   const start = (): Worker => {
     const w = spawn();
     w.onmessage = ({ data }: MessageEvent<CxrResponse>) => {
-      if (data.type === "progress") {
+      if (data.type === "warm_failed") {
+        // a failed runtime import stays failed for the life of a worker; a waiting file reports for itself
+        if (!current) stop();
+      } else if (data.type === "progress") {
         if (current?.id === data.id) current.onProgress(data.progress);
       } else if (data.type === "done") settle(data.id)?.resolve(data.result);
       else {
@@ -76,7 +79,7 @@ export function createCxrClient(spawn: () => Worker, options: { forceWasm?: bool
           if (code) return settle(id)?.reject(new Error(code));
           try {
             worker ??= start();
-            const request: CxrRequest = { id, file, forceWasm: options.forceWasm ?? false };
+            const request: AnalyseRequest = { id, file, forceWasm: options.forceWasm ?? false };
             worker.postMessage(request);
           } catch {
             stop();
@@ -84,6 +87,16 @@ export function createCxrClient(spawn: () => Worker, options: { forceWasm?: bool
           }
         });
       });
+    },
+    /** Gets the model ready while the visitor still reads the question; says nothing either way. */
+    warm(): void {
+      try {
+        worker ??= start();
+        const request: WarmRequest = { type: "warm", forceWasm: options.forceWasm ?? false };
+        worker.postMessage(request);
+      } catch {
+        stop();
+      }
     },
     dispose() {
       current?.reject(new DOMException("disposed", "AbortError"));

@@ -4,6 +4,8 @@ import type { CxrErrorCode, CxrProgress, CxrResult } from "./cxr/types";
 export type State = { job: number; selected: number; overlay: boolean } & (
   | { phase: "idle" }
   | { phase: "working"; progress: CxrProgress }
+  /** An opened DICOM film waits for the visitor to say what it is. */
+  | { phase: "confirm"; autoContrast: boolean }
   | { phase: "done"; result: CxrResult }
   | { phase: "error"; code: CxrErrorCode }
 );
@@ -11,6 +13,7 @@ export type State = { job: number; selected: number; overlay: boolean } & (
 export type Action =
   | { type: "start"; job: number }
   | { type: "progress"; job: number; progress: CxrProgress }
+  | { type: "opened"; job: number; autoContrast: boolean }
   | { type: "done"; job: number; result: CxrResult }
   | { type: "failed"; job: number; code: CxrErrorCode }
   | { type: "select"; index: number }
@@ -26,6 +29,7 @@ export function reducer(state: State, action: Action): State {
   if (action.job !== state.job) return state;
   const base = { job: state.job, selected: state.selected, overlay: state.overlay };
   if (action.type === "progress") return { ...base, phase: "working", progress: action.progress };
+  if (action.type === "opened") return { ...base, phase: "confirm", autoContrast: action.autoContrast };
   if (action.type === "failed") return { ...base, phase: "error", code: action.code };
   const { scores } = action.result;
   const highest = scores.reduce((best, s, i) => (s.score > scores[best]!.score ? i : best), 0);

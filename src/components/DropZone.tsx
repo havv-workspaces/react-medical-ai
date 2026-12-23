@@ -12,7 +12,7 @@ interface Props {
   children?: ReactNode;
 }
 
-const ACCEPT = "image/png,image/jpeg,image/webp";
+const ACCEPT = "image/png,image/jpeg,image/webp,.dcm,.dicom,application/dicom";
 const hasFiles = (e: DragEvent): boolean => Array.from(e.dataTransfer?.types ?? []).includes("Files");
 
 export function DropZone({ t, onFile, ref, children }: Props) {

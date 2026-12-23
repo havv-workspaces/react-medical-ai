@@ -30,16 +30,26 @@ export interface CxrResult {
   at: string;
 }
 
-export type CxrProgress = { stage: "download"; loaded: number; total: number } | { stage: "prepare" | "infer" };
+export type CxrProgress = { stage: "download"; loaded: number; total: number } | { stage: "open" | "prepare" | "infer" };
 
-export interface CxrRequest {
+export interface AnalyseRequest {
+  type?: "analyse";
   id: number;
   file: File;
   /** Test builds only: run on the CPU even where WebGPU exists. */
   forceWasm: boolean;
 }
 
+/** Fetch the runtime and the model ahead of the file. */
+export interface WarmRequest {
+  type: "warm";
+  forceWasm: boolean;
+}
+
+export type CxrRequest = AnalyseRequest | WarmRequest;
+
 export type CxrResponse =
+  | { type: "warm_failed" }
   | { id: number; type: "progress"; progress: CxrProgress }
   | { id: number; type: "done"; result: CxrResult }
   | { id: number; type: "error"; code: CxrErrorCode };

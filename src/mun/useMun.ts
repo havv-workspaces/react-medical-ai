@@ -15,7 +15,7 @@ const STROLL = 160;
 const STROLL_BACK = 1700;
 const ROLL_MS = 1150;
 
-const MODEL_ERRORS: readonly CxrErrorCode[] = ["model_unavailable", "model_corrupt", "inference_failed"];
+const MODEL_ERRORS: readonly CxrErrorCode[] = ["model_unavailable", "model_corrupt", "inference_failed", "decoder_unavailable"];
 
 const reducedMotion = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 

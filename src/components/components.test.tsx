@@ -18,7 +18,7 @@ describe("page parts", () => {
 
   it("the empty stage takes one image", () => {
     const html = renderToStaticMarkup(<DropZone t={t} onFile={() => undefined} />);
-    expect(html).toContain('accept="image/png,image/jpeg,image/webp"');
+    expect(html).toContain('accept="image/png,image/jpeg,image/webp,.dcm,.dicom,application/dicom"');
     expect(html).not.toContain("multiple");
     expect(html).toContain(t("drop.title"));
   });
