@@ -11,6 +11,8 @@ describe("page parts", () => {
   it("the disclaimer is the fixed line with a decorative icon", () => {
     const html = renderToStaticMarkup(<Disclaimer t={t} />);
     expect(html).toContain(t("disclaimer"));
+    // a landmark, so that jumping by landmarks does not skip it
+    expect(html).toMatch(/^<aside class="notice">/);
     expect(html).toMatch(/<svg[^>]*aria-hidden="true"/);
   });
 
