@@ -1,0 +1,78 @@
+import { describe, expect, it } from "vitest";
+import { layoutFor, lookMap, rangeOf, toFraction, toSlice, WINDOWS, type Look } from "./view";
+
+const ANY = { level: 185, width: 370 };
+/** Alpha and colour of a value, read off a map the way a lookup table is. */
+function at(look: Look, value: number, range = ANY) {
+  const m = lookMap(look, range);
+  const index = ((value - m.min) / (m.max - m.min)) * 255;
+  const i = Math.max(1, m.I.findIndex((x) => x >= Math.min(255, Math.max(0, index))));
+  const t = Math.min(1, Math.max(0, (index - m.I[i - 1]!) / (m.I[i]! - m.I[i - 1]!)));
+  const mix = (c: number[]) => c[i - 1]! + (c[i]! - c[i - 1]!) * t;
+  return { r: mix(m.R), g: mix(m.G), b: mix(m.B), a: mix(m.A) };
+}
+
+describe("windows and slices", () => {
+  it("turns a window into its range", () => {
+    expect(rangeOf(WINDOWS.lung)).toEqual([-1350, 150]);
+    expect(rangeOf(WINDOWS.soft)).toEqual([-160, 240]);
+    expect(rangeOf(WINDOWS.bone)).toEqual([-500, 1300]);
+  });
+
+  it("maps every slice to the middle of its voxel and back", () => {
+    for (const count of [1, 8, 133, 1000]) for (let n = 1; n <= count; n++) expect(toSlice(toFraction(n, count), count)).toBe(n);
+    expect(toFraction(1, 4)).toBe(0.125);
+    expect([toSlice(-1, 10), toSlice(0, 10), toSlice(1, 10), toSlice(2, 10)]).toEqual([1, 1, 10, 10]);
+  });
+});
+
+describe("layoutFor", () => {
+  it("gives three quarters to the planes and leaves the last for 3D", () => {
+    expect(layoutFor("all")).toEqual([
+      { sliceType: 0, position: [0, 0, 0.5, 0.5] },
+      { sliceType: 1, position: [0.5, 0, 0.5, 0.5] },
+      { sliceType: 2, position: [0, 0.5, 0.5, 0.5] },
+    ]);
+    expect(layoutFor("axial")).toEqual([{ sliceType: 0, position: [0, 0, 1, 1] }]);
+    expect(layoutFor("coronal")).toEqual([{ sliceType: 1, position: [0, 0, 1, 1] }]);
+    expect(layoutFor("sagittal")).toEqual([{ sliceType: 2, position: [0, 0, 1, 1] }]);
+    expect(layoutFor("solid")).toEqual([]);
+  });
+});
+
+describe("lookMap", () => {
+  it("has rising indices from 0 to 255 and four channels of the same length", () => {
+    for (const look of ["lung", "bone", "surface"] as const) {
+      const m = lookMap(look, ANY);
+      expect([m.I[0], m.I.at(-1)]).toEqual([0, 255]);
+      m.I.forEach((x, k) => k && expect(x, `${look} ${k}`).toBeGreaterThan(m.I[k - 1]!));
+      for (const c of [m.R, m.G, m.B, m.A]) expect(c).toHaveLength(m.I.length);
+    }
+  });
+
+  it("shows lungs and vessels, not the air around or the chest wall", () => {
+    expect(at("lung", -1000).a).toBe(0);
+    expect(at("lung", -950).a).toBeCloseTo(0, 0);
+    expect(at("lung", -550).a).toBeCloseTo(30, -1);
+    expect(at("lung", -350).a).toBeCloseTo(70, -1);
+    expect(at("lung", 40).a).toBe(0);
+    expect(at("lung", -600).g).toBeCloseTo(215, -1);
+  });
+
+  it("shows bone only", () => {
+    expect(at("bone", 100).a).toBe(0);
+    expect(at("bone", 300).a).toBeCloseTo(40, -1);
+    expect(at("bone", 1500).a).toBeCloseTo(160, -1);
+  });
+
+  it("fits the MRI surface to the values of the volume", () => {
+    const approved = lookMap("surface", ANY);
+    expect(approved.min).toBeCloseTo(40, 0);
+    expect(approved.max).toBeCloseTo(703, 0);
+    const tiny = lookMap("surface", { level: 0.0015, width: 0.003 });
+    expect(tiny.max).toBeLessThan(0.006);
+    expect(tiny.min).toBeGreaterThan(0);
+    expect(at("surface", 40).a).toBeCloseTo(0, 0);
+    expect(at("surface", 703).a).toBe(220);
+  });
+});

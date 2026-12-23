@@ -1,0 +1,61 @@
+// The pure part of the viewer: layouts, slice numbers, windows and the looks of the 3D view.
+
+export type Plane = "sagittal" | "coronal" | "axial"; // the crosshair's axes 0, 1, 2
+export const PLANES: readonly Plane[] = ["sagittal", "coronal", "axial"];
+export type View = "all" | Plane | "solid";
+export type Look = "lung" | "bone" | "surface";
+export interface Win {
+  level: number;
+  width: number;
+}
+export type Slices = Record<Plane, { slice: number; count: number }>;
+
+export const WINDOWS = { lung: { level: -600, width: 1500 }, soft: { level: 40, width: 400 }, bone: { level: 400, width: 1800 } };
+
+export const rangeOf = (w: Win): [number, number] => [w.level - w.width / 2, w.level + w.width / 2];
+/** Slice 1..count as a position 0..1: the middle of that voxel. */
+export const toFraction = (slice: number, count: number): number => (slice - 0.5) / count;
+export const toSlice = (fraction: number, count: number): number => Math.min(count, Math.max(1, Math.floor(fraction * count) + 1));
+
+const SLICE_TYPES = { axial: 0, coronal: 1, sagittal: 2 } as const;
+type Tile = { sliceType: 0 | 1 | 2; position: [number, number, number, number] };
+
+export function layoutFor(view: View): Tile[] {
+  if (view === "solid") return [];
+  if (view !== "all") return [{ sliceType: SLICE_TYPES[view], position: [0, 0, 1, 1] }];
+  return [
+    { sliceType: 0, position: [0, 0, 0.5, 0.5] },
+    { sliceType: 1, position: [0.5, 0, 0.5, 0.5] },
+    { sliceType: 2, position: [0, 0.5, 0.5, 0.5] },
+  ];
+}
+
+/** [value, opacity, red, green, blue], rising in value; approved by the owner in the P7.1 demo. */
+type Stop = [number, number, number, number, number];
+const STOPS: Record<"lung" | "bone", Stop[]> = {
+  lung: [
+    [-1000, 0, 90, 120, 150], [-950, 0, 140, 125, 140], [-850, 2, 190, 130, 130], [-700, 3, 225, 160, 150], [-600, 20, 255, 215, 200],
+    [-550, 30, 251, 206, 190], [-400, 60, 240, 180, 160], [-350, 70, 240, 180, 160], [-150, 0, 240, 180, 160], [200, 0, 240, 180, 160],
+  ],
+  bone: [[150, 0, 170, 120, 90], [300, 40, 225, 200, 170], [1000, 160, 255, 250, 240]],
+};
+
+export function lookMap(look: Look, range: Win) {
+  if (look === "surface") {
+    // no fixed units in MR: the approved look sat from 40 to 700 on a scan whose values ran 0 to 370
+    const low = range.level - range.width / 2;
+    return { R: [0, 120, 235], G: [0, 110, 225], B: [0, 105, 215], A: [0, 90, 220], I: [0, 90, 255], min: low + 0.108 * range.width, max: low + 1.9 * range.width };
+  }
+  const stops = STOPS[look];
+  const min = stops[0]![0];
+  const max = stops.at(-1)![0];
+  return {
+    R: stops.map((s) => s[2]),
+    G: stops.map((s) => s[3]),
+    B: stops.map((s) => s[4]),
+    A: stops.map((s) => s[1]),
+    I: stops.map((s) => Math.round(((s[0] - min) / (max - min)) * 255)),
+    min,
+    max,
+  };
+}

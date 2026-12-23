@@ -1,0 +1,224 @@
+// The only file that knows NiiVue. Two canvases: one for the planes, one for 3D with the smaller copy, so that
+// the look of the 3D view (a clear chest wall) does not change the greys of the planes.
+import { DRAG_MODE, Niivue, SLICE_TYPE } from "@niivue/niivue";
+import type { Volume } from "./types";
+import { PLANES, layoutFor, lookMap, rangeOf, toFraction, toSlice, type Look, type Plane, type Slices, type View, type Win } from "./view";
+
+export interface Scene {
+  show(volume: Volume): Promise<void>;
+  setView(v: View): void;
+  setWindow(w: Win): void;
+  setLook(l: Look): void;
+  setSlice(p: Plane, slice: number): void;
+  /** 0..359, 0 is from the front. */
+  setTurn(degrees: number): void;
+  /** 0 is whole, up to 90 cut away from the front. */
+  setCut(percent: number): void;
+  dispose(): void;
+}
+
+const BACK = [0.016, 0.031, 0.059, 1]; // --stage-bg
+
+/** The longest side a volume may have on this device; null: no WebGL 2 at all. */
+export function max3dTexture(): number | null {
+  const gl = document.createElement("canvas").getContext("webgl2");
+  if (!gl) return null;
+  const max = gl.getParameter(gl.MAX_3D_TEXTURE_SIZE) as number;
+  gl.getExtension("WEBGL_lose_context")?.loseContext();
+  return max;
+}
+
+export async function createScene(host: HTMLElement, on: { slices(s: Slices): void; lost(): void }): Promise<Scene> {
+  const listeners = new AbortController();
+  const boxes: HTMLElement[] = [];
+  const viewers: Niivue[] = [];
+  let lost = false;
+
+  // a canvas whose context was given up cannot be used again, so each scene makes its own
+  async function viewer(className: string, options: ConstructorParameters<typeof Niivue>[0]) {
+    const box = document.createElement("div");
+    box.className = className;
+    const canvas = document.createElement("canvas");
+    canvas.setAttribute("aria-hidden", "true");
+    box.append(canvas);
+    host.append(box);
+    boxes.push(box);
+    canvas.addEventListener(
+      "webglcontextlost",
+      (e) => {
+        e.preventDefault();
+        if (lost) return;
+        lost = true;
+        on.lost();
+      },
+      { signal: listeners.signal },
+    );
+    const nv = new Niivue({
+      logLevel: "error",
+      dragAndDropEnabled: false,
+      isRadiologicalConvention: true,
+      dragMode: DRAG_MODE.none,
+      viewModeHotKey: "",
+      clipPlaneHotKey: "",
+      cycleClipPlaneHotKey: "",
+      backColor: BACK,
+      ...options,
+    });
+    viewers.push(nv);
+    await nv.attachToCanvas(canvas);
+    return { nv, box };
+  }
+
+  function dispose() {
+    listeners.abort(); // first: giving the contexts up must not count as losing them
+    for (const nv of viewers) {
+      nv.cleanup();
+      nv.gl?.getExtension("WEBGL_lose_context")?.loseContext();
+    }
+    for (const box of boxes) box.remove();
+  }
+
+  let flat: Awaited<ReturnType<typeof viewer>>;
+  let deep: Awaited<ReturnType<typeof viewer>>;
+  try {
+    flat = await viewer("ct-view", { showAllOrientationMarkers: true });
+    deep = await viewer("ct-solid", { sliceType: SLICE_TYPE.RENDER, show3Dcrosshair: false });
+  } catch (e) {
+    dispose();
+    throw e;
+  }
+  const planes = flat.nv;
+  const solid = deep.nv;
+
+  let volume: Volume | null = null;
+  let view: View = "all";
+  let win: Win = { level: 0, width: 1 };
+  let look: Look = "lung";
+  let turn = 0;
+
+  const counts = (): Record<Plane, number> => {
+    const d = planes.volumes[0]!.dimsRAS!;
+    return { sagittal: d[1]!, coronal: d[2]!, axial: d[3]! };
+  };
+  const current = (): Slices => {
+    const n = counts();
+    return Object.fromEntries(PLANES.map((p, axis) => [p, { slice: toSlice(planes.scene.crosshairPos[axis]!, n[p]), count: n[p] }])) as Slices;
+  };
+  /** The crosshair moved: the page hears the new slices. */
+  const moved = () => {
+    if (planes.volumes.length) on.slices(current());
+  };
+  planes.onLocationChange = moved;
+
+  const paintWindow = () => {
+    const image = planes.volumes[0];
+    if (!image) return;
+    [image.cal_min, image.cal_max] = rangeOf(win);
+    planes.updateGLVolume();
+  };
+  // a double click or a long press resets NiiVue's window behind the controls
+  planes.onIntensityChange = paintWindow;
+
+  const paintLook = () => {
+    const image = solid.volumes[0];
+    if (!image || !volume) return;
+    const { min, max, ...map } = lookMap(look, volume.range);
+    solid.addColormap(look, { ...map, min, max });
+    image.cal_min = min;
+    image.cal_max = max;
+    solid.setColormap(image.id, look);
+  };
+  const paintTurn = () => solid.setRenderAzimuthElevation((180 + turn) % 360, 0);
+  const layout = () => {
+    flat.box.hidden = view === "solid";
+    deep.box.hidden = view !== "all" && view !== "solid";
+    deep.box.classList.toggle("ct-solid--full", view === "solid");
+    if (view !== "solid") planes.setCustomLayout(layoutFor(view));
+  };
+
+  const scene: Scene = {
+    async show(next) {
+      volume = next;
+      for (const [nv, buffer] of [[planes, next.planes], [solid, next.solid]] as const) {
+        for (const old of [...nv.volumes]) nv.removeVolume(old);
+        // no file name reaches NiiVue
+        await nv.loadFromArrayBuffer(buffer, "volume.nii");
+      }
+      solid.setClipPlaneColor([0, 0, 0, 0]);
+      const n = counts();
+      planes.scene.crosshairPos = PLANES.map((p) => toFraction(Math.ceil(n[p] / 2), n[p])) as unknown as typeof planes.scene.crosshairPos;
+      paintWindow();
+      paintLook();
+      paintTurn();
+      layout();
+      moved();
+    },
+    setView(v) {
+      view = v;
+      layout();
+    },
+    setWindow(w) {
+      win = w;
+      paintWindow();
+    },
+    setLook(l) {
+      look = l;
+      paintLook();
+    },
+    setSlice(p, slice) {
+      if (!planes.volumes.length) return;
+      const now = current()[p];
+      if (now.slice === slice) return;
+      const at = [...planes.scene.crosshairPos] as unknown as number[];
+      at[PLANES.indexOf(p)] = toFraction(slice, now.count);
+      planes.scene.crosshairPos = at as unknown as typeof planes.scene.crosshairPos;
+      planes.drawScene();
+      moved();
+    },
+    setTurn(degrees) {
+      turn = degrees;
+      paintTurn();
+    },
+    setCut(percent) {
+      solid.setClipPlane(percent > 0 ? [0.5 - percent / 100, 180, 0] : [2, 180, 0]);
+    },
+    dispose() {
+      if (import.meta.env.MODE === "e2e") delete (window as { __ct?: unknown }).__ct;
+      dispose();
+    },
+  };
+
+  if (import.meta.env.MODE === "e2e") {
+    (window as { __ct?: unknown }).__ct = {
+      valueAt(mm: [number, number, number]): number {
+        const image = planes.volumes[0]!;
+        const [x, y, z] = image.mm2vox(mm);
+        return image.getValue(x!, y!, z!);
+      },
+      /** The middle of the brightest pixels of the axial tile, 0..1 from its top left. */
+      brightest(): [number, number] | null {
+        planes.drawScene();
+        const gl = planes.gl;
+        const [left, top, width, height] = layoutFor(view).find((t) => t.sliceType === 0)!.position;
+        const w = Math.floor(gl.canvas.width * width);
+        const h = Math.floor(gl.canvas.height * height);
+        const pixels = new Uint8Array(w * h * 4);
+        gl.readPixels(Math.floor(gl.canvas.width * left), Math.floor(gl.canvas.height * (1 - top - height)), w, h, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+        let [x, y, n] = [0, 0, 0];
+        for (let i = 0; i < w * h; i++) {
+          // white only: not the red crosshair, not the grey letters
+          if (pixels[i * 4]! > 250 && pixels[i * 4 + 1]! > 250 && pixels[i * 4 + 2]! > 250) {
+            x += i % w;
+            y += h - 1 - Math.floor(i / w);
+            n++;
+          }
+        }
+        return n ? [x / n / w, y / n / h] : null;
+      },
+      lose() {
+        planes.gl.getExtension("WEBGL_lose_context")?.loseContext();
+      },
+    };
+  }
+  return scene;
+}

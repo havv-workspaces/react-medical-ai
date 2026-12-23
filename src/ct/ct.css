@@ -1,0 +1,46 @@
+/* The CT and MRI viewer, inside the dark .stage of the X-ray page. */
+.ct-stage {
+  --stage-h: clamp(420px, calc(100dvh - 300px), 860px);
+}
+
+.ct-host {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+.ct-view {
+  position: absolute;
+  inset: 0;
+}
+
+.ct-solid {
+  position: absolute;
+  inset: 50% 0 0 50%;
+}
+
+.ct-solid--full {
+  inset: 0;
+}
+
+.ct-view[hidden],
+.ct-solid[hidden] {
+  display: none;
+}
+
+.ct-view canvas,
+.ct-solid canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+@media (max-width: 799px) {
+  .ct-stage {
+    --stage-h: min(50dvh, 460px);
+  }
+
+  .ct-solid {
+    inset: 0;
+  }
+}
