@@ -64,7 +64,8 @@ export function ChatPanel({ t, lang, phase, findingId, chat: given }: Props) {
   const newest = useRef<HTMLLIElement>(null);
   const asked = state.turns[state.turns.length - 1]?.id;
   useEffect(() => {
-    newest.current?.scrollIntoView({ block: "nearest" });
+    // its top: an answer can be taller than the box
+    newest.current?.scrollIntoView({ block: "start" });
   }, [asked]);
 
   const opened = () => void chat.open().catch(() => undefined);

@@ -165,7 +165,7 @@ test("Mun is in place from the first moment, not flying in from a corner", async
 });
 
 test("a newly asked question is scrolled into sight in a short box", async ({ page, viewport }) => {
-  await page.setViewportSize({ width: viewport!.width, height: 560 });
+  await page.setViewportSize({ width: viewport!.width, height: 400 });
   await scored(page);
   await mun(page).click();
   await box(page).locator(".chat__suggestions button:not(.chat__ask)").last().click();
