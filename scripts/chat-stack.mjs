@@ -39,6 +39,8 @@ const child = spawn(
     env: {
       ...process.env,
       CLOUDFLARE_INCLUDE_PROCESS_ENV: "true",
+      // the public test pair: the real site key in the gateway config does not work on localhost
+      TURNSTILE_SITE_KEY: "1x00000000000000000000AA",
       TURNSTILE_SECRET: "1x0000000000000000000000000000000AA",
       ADDRESS_HMAC_KEY: "local-e2e-only",
     },
