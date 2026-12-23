@@ -73,6 +73,17 @@ describe("createCxrClient", () => {
     expect(workers).toHaveLength(0);
   });
 
+  it("does not measure a PNG the page made itself against the file limit", async () => {
+    const { cxr, workers } = client();
+    const big = new Uint8Array(MAX_FILE_BYTES + 1);
+    big.set(PNG);
+    const png = new File([big], "film.png");
+    void cxr.analyse(png, () => undefined, { derived: true }).catch(() => undefined);
+    await tick();
+    expect(workers[0]!.sent).toHaveLength(1);
+    await expect(cxr.analyse(png, () => undefined)).rejects.toThrow("file_too_large");
+  });
+
   it("drops_stale_result", async () => {
     const { cxr, workers } = client();
     const first = cxr.analyse(file(PNG), () => undefined);

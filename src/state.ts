@@ -32,5 +32,5 @@ export function reducer(state: State, action: Action): State {
   return { ...base, selected: highest, overlay: scores[highest]!.above, phase: "done", result: action.result };
 }
 
-/** Trying the same file again only helps when the model, not the image, was the problem. */
-export const retryable = (code: CxrErrorCode): boolean => code === "model_unavailable" || code === "model_corrupt";
+/** Trying the same file again only helps when a download, not the image, was the problem. */
+export const retryable = (code: CxrErrorCode): boolean => code === "model_unavailable" || code === "model_corrupt" || code === "decoder_unavailable";

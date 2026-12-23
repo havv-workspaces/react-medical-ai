@@ -21,8 +21,9 @@ async function isSupportedImage(file: File): Promise<boolean> {
   return png || jpeg || webp;
 }
 
-async function refusal(file: File): Promise<CxrErrorCode | null> {
-  if (file.size > MAX_FILE_BYTES) return "file_too_large";
+async function refusal(file: File, derived: boolean): Promise<CxrErrorCode | null> {
+  // a PNG made from a DICOM file that passed the limit itself may well be larger
+  if (!derived && file.size > MAX_FILE_BYTES) return "file_too_large";
   try {
     return (await isSupportedImage(file)) ? null : "unsupported_type";
   } catch {
@@ -65,12 +66,12 @@ export function createCxrClient(spawn: () => Worker, options: { forceWasm?: bool
   };
 
   return {
-    analyse(file: File, onProgress: (p: CxrProgress) => void): Promise<CxrResult> {
+    analyse(file: File, onProgress: (p: CxrProgress) => void, { derived = false }: { derived?: boolean } = {}): Promise<CxrResult> {
       current?.reject(new DOMException("superseded by a newer file", "AbortError"));
       const id = ++jobs;
       return new Promise((resolve, reject) => {
         current = { id, resolve, reject, onProgress };
-        void refusal(file).then((code) => {
+        void refusal(file, derived).then((code) => {
           if (current?.id !== id) return;
           if (code) return settle(id)?.reject(new Error(code));
           try {

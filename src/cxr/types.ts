@@ -1,6 +1,7 @@
 export const CXR_ERROR_CODES = [
   "unsupported_type", "file_too_large", "too_many_pixels", "too_small", "bad_aspect", "not_grayscale",
   "transparent", "blank", "corrupt", "model_unavailable", "model_corrupt", "inference_failed",
+  "dicom_not_xray", "dicom_raw", "dicom_lateral", "dicom_not_chest", "dicom_multi_frame", "dicom_compression", "decoder_unavailable",
 ] as const;
 export type CxrErrorCode = (typeof CXR_ERROR_CODES)[number];
 

@@ -49,6 +49,8 @@ describe("screen state", () => {
   it("offers a retry only when the model, not the image, was the problem", () => {
     expect(retryable("model_unavailable")).toBe(true);
     expect(retryable("model_corrupt")).toBe(true);
+    expect(retryable("decoder_unavailable")).toBe(true);
     expect(retryable("not_grayscale")).toBe(false);
+    expect(retryable("dicom_lateral")).toBe(false);
   });
 });
