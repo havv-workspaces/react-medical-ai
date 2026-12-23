@@ -75,6 +75,8 @@ jobs:
           binaryen-sha256: 0a18362361ad05465118cd8eeb72edaeec89de6894bc283576ef4e07aa3babcc
       - run: wasm-pack build crates/imgcore-wasm --target web --release --mode no-install
         working-directory: rust/apps/medical-ai
+      - run: wasm-pack build crates/film-wasm --target web --release --mode no-install
+        working-directory: rust/apps/medical-ai
       # --ignore-workspace also ignores allowBuilds of pnpm-workspace.yaml, so it is repeated here
       - run: pnpm install --frozen-lockfile --ignore-workspace --allow-build "esbuild,!protobufjs"
       - run: pnpm test

@@ -17,6 +17,7 @@ Needs Node 22.18+, pnpm, and next to this repo: `rust/apps/medical-ai`, `python/
 ```sh
 # in rust/apps/medical-ai
 wasm-pack build crates/imgcore-wasm --target web --release
+wasm-pack build crates/film-wasm --target web --release
 # in python/apps/medical-ai/training
 uv run python -m cxr.export
 uv run python -m cxr.golden
