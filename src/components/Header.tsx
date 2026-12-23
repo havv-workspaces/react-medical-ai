@@ -16,15 +16,13 @@ const LANG_ITEMS = [
 
 export function Header({ t, lang, theme, onLang, onTheme }: Props) {
   return (
-    <header>
-      <div className="header__bar">
-        <p className="brand">{t("app.name")}</p>
-        <div className="header__controls">
-          <Segmented items={LANG_ITEMS} value={lang} onChange={onLang} label={t("nav.language")} />
-          <ThemeToggle theme={theme} onChange={onTheme} labelToLight={t("theme.toLight")} labelToDark={t("theme.toDark")} />
-        </div>
+    <header className="wrap head">
+      <p className="brand">{t("app.name")}</p>
+      <h1>{t("app.tagline")}</h1>
+      <div className="head__ctl">
+        <Segmented items={LANG_ITEMS} value={lang} onChange={onLang} label={t("nav.language")} />
+        <ThemeToggle theme={theme} onChange={onTheme} labelToLight={t("theme.toLight")} labelToDark={t("theme.toDark")} />
       </div>
-      <h1 className="tagline">{t("app.tagline")}</h1>
     </header>
   );
 }

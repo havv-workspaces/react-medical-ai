@@ -74,8 +74,8 @@ export default function App() {
   return (
     <div className="app">
       <Header t={t} lang={lang} theme={theme} onLang={onLang} onTheme={setTheme} />
-      <main>
-        <Disclaimer t={t} />
+      <Disclaimer t={t} />
+      <main className="wrap">
         <DropZone t={t} compact={state.phase !== "idle"} onFile={onFile} />
         <p className="status" role="status">
           {state.phase === "working" && progressText(t, state.progress)}

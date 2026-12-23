@@ -8,8 +8,10 @@ import { Header } from "./Header";
 const t = makeT("vi");
 
 describe("page parts", () => {
-  it("the disclaimer is the fixed line", () => {
-    expect(renderToStaticMarkup(<Disclaimer t={t} />)).toContain(t("disclaimer"));
+  it("the disclaimer is the fixed line with a decorative icon", () => {
+    const html = renderToStaticMarkup(<Disclaimer t={t} />);
+    expect(html).toContain(t("disclaimer"));
+    expect(html).toMatch(/<svg[^>]*aria-hidden="true"/);
   });
 
   it("the drop zone takes one image and says it stays on the device", () => {
@@ -22,6 +24,9 @@ describe("page parts", () => {
   it("the header names the app and offers both languages", () => {
     const html = renderToStaticMarkup(<Header t={t} lang="vi" theme="light" onLang={() => undefined} onTheme={() => undefined} />);
     expect(html).toContain("Medical AI");
+    // brand and tagline share one row
+    expect(html).toMatch(/^<header class="wrap head">/);
+    expect(html).toContain(`<h1>${t("app.tagline")}</h1>`);
     expect(html).toContain(">VI<");
     expect(html).toContain(">EN<");
   });
