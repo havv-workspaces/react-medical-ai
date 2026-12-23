@@ -191,7 +191,8 @@ main {
   color: var(--text);
   font: 400 0.9375rem/1.35 var(--font);
   text-align: left;
-  scroll-margin: 350px 0 90px;
+  /* room for the sticky film above and for Mun below */
+  scroll-margin: 350px 0 160px;
 }
 
 button.score {

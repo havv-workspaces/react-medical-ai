@@ -36,6 +36,13 @@ describe("copy", () => {
     }
   });
 
+  it("Mun has a line in both languages for everything he shows except walking", () => {
+    const states = ["wait", "listen", "ready", "think", "oops", "sleep", "pet", "meow", "heart", "temp", "wash", "write", "torch", "nod", "sad"] as const;
+    for (const state of states) {
+      for (const lang of ["vi", "en"] as const) expect(makeT(lang)(`mun.${state}`), `${lang} ${state}`).not.toBe(`mun.${state}`);
+    }
+  });
+
   it("forbidden_words", () => {
     const all = [...Object.values(dictionaries.vi), ...Object.values(dictionaries.en), ...findings.flatMap((f) => [f.vi, f.en])];
     for (const text of all) {

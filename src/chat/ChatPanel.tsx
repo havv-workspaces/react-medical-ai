@@ -5,8 +5,9 @@ import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent, type
 import suggestions from "../../vendor/rust-medical-ai/contracts/suggestions.json";
 import topics from "../../vendor/rust-medical-ai/contracts/topics.json";
 import { findingName, type Lang, type Translate } from "../i18n";
-import { munState } from "../mun/mood";
+import { Mun, MunBubble } from "../mun/Mun";
 import { MunFigure } from "../mun/MunFigure";
+import { useMun } from "../mun/useMun";
 import type { State } from "../state";
 import { Answer } from "./Answer";
 import { api } from "./api";
@@ -57,6 +58,7 @@ export function ChatPanel({ t, lang, phase, findingId, chat: given }: Props) {
   const [open, setOpen] = useState(false);
   const phone = usePhone();
   const button = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLElement>(null);
 
   const opened = () => void chat.open().catch(() => undefined);
   const close = () => {
@@ -99,8 +101,8 @@ export function ChatPanel({ t, lang, phase, findingId, chat: given }: Props) {
   const topic = topics.find((x) => x.findingIds.includes(findingId ?? ""))?.id;
   const offered = (suggestions as Suggestion[]).filter((s) => s.topicId === topic);
   const { quota, turns } = state;
-  const last = turns[turns.length - 1];
-  const mun = munState({ mood: null, phase, busy: !!last && !last.answer && !last.error });
+  const mun = useMun({ phase, turns, open, phone, panel });
+  const name = findingId ? findingName(findingId, lang) : undefined;
 
   const status = (turn: ChatTurn) => !turn.answer && !turn.error && t(turn.stage === "writing" ? "chat.writing" : "chat.searching");
 
@@ -174,20 +176,17 @@ export function ChatPanel({ t, lang, phase, findingId, chat: given }: Props) {
   // the box follows Mun in the document, so Tab goes from Mun into it
   return (
     <>
-      <div className="mun-home" data-open={open && !phone}>
-        <button ref={button} type="button" className="mun-button" aria-label={t("chat.open")} aria-expanded={open} aria-controls={phone ? undefined : "mun-chat"} onClick={toggle}>
-          <MunFigure state={mun} />
-        </button>
-      </div>
+      <Mun t={t} view={mun} name={name} open={open} phone={phone} buttonRef={button} onToggle={toggle} />
       {phone ? (
         <Sheet className="mun-sheet" open={open} onClose={close} title={t("chat.title")} closeLabel={t("chat.close")}>
           <span className="mun-perch">
-            <MunFigure state={mun} />
+            <MunFigure state={mun.state} blink={mun.blink} />
+            <MunBubble t={t} view={mun} name={name} />
           </span>
           {body}
         </Sheet>
       ) : (
-        <section id="mun-chat" className="mun-panel" role="dialog" aria-labelledby="mun-chat-title" data-open={open}>
+        <section ref={panel} id="mun-chat" className="mun-panel" role="dialog" aria-labelledby="mun-chat-title" data-open={open}>
           <header className="mun-panel__head">
             <h2 id="mun-chat-title" className="mun-panel__title">
               {t("chat.title")}
