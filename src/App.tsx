@@ -2,7 +2,6 @@ import { Button, useTheme, useToast } from "@workspaces/shared";
 import { registerServiceWorker } from "@workspaces/shared/sw";
 import { Monitor, RotateCcw, ImageUp, TriangleAlert } from "lucide-react";
 import { lazy, Suspense, useEffect, useMemo, useReducer, useRef, useState } from "react";
-import type { AskRequest } from "./chat/ChatPanel";
 import { Disclaimer } from "./components/Disclaimer";
 import { DropZone } from "./components/DropZone";
 import { Header } from "./components/Header";
@@ -37,7 +36,6 @@ export default function App() {
   const [state, dispatch] = useReducer(reducer, initialState);
   const [image, setImage] = useState<{ file: File; url: string } | null>(null);
   const toast = useToast();
-  const [asked, setAsked] = useState<AskRequest | null>(null);
   const jobs = useRef(0);
   const picker = useRef<{ pick(): void; focus(): void }>(null);
   const t = useMemo(() => makeT(lang), [lang]);
@@ -74,7 +72,6 @@ export default function App() {
   };
 
   const result = state.phase === "done" ? state.result : null;
-  const onAsk = (findingId: string) => setAsked((last) => ({ findingId, n: (last?.n ?? 0) + 1 }));
   const percent = state.phase === "working" && state.progress.stage === "download" && state.progress.total ? Math.round((state.progress.loaded * 100) / state.progress.total) : 0;
   const pick = () => picker.current?.pick();
   const frame = result ? { aspectRatio: `${result.width} / ${result.height}`, width: `min(100%, calc(var(--stage-h) * ${result.width / result.height}))`, height: "auto" } : undefined;
@@ -133,10 +130,10 @@ export default function App() {
               <span>{t("local_only")}</span>
             </p>
           </div>
-          {result && <ResultPanel key={result.at} t={t} lang={lang} result={result} selected={state.selected} onSelect={(index) => dispatch({ type: "select", index })} onAsk={onAsk} />}
+          <ResultPanel key={result?.at ?? "empty"} t={t} lang={lang} result={result} selected={state.selected} onSelect={(index) => dispatch({ type: "select", index })} />
         </div>
         <Suspense fallback={null}>
-          <ChatPanel t={t} lang={lang} findingId={result?.scores[state.selected]?.id} request={asked} />
+          <ChatPanel t={t} lang={lang} findingId={result?.scores[state.selected]?.id} request={null} />
         </Suspense>
       </main>
     </div>

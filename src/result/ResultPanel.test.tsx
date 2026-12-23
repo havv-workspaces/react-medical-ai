@@ -19,8 +19,8 @@ function result(values: Record<string, number> = {}): CxrResult {
   };
 }
 
-const render = (r: CxrResult, lang: "vi" | "en" = "vi") =>
-  renderToStaticMarkup(<ResultPanel t={makeT(lang)} lang={lang} result={r} selected={0} onSelect={() => undefined} onAsk={() => undefined} />);
+const render = (r: CxrResult | null, lang: "vi" | "en" = "vi") =>
+  renderToStaticMarkup(<ResultPanel t={makeT(lang)} lang={lang} result={r} selected={0} onSelect={() => undefined} />);
 
 describe("ResultPanel", () => {
   it("sorts scores high to low and keeps the model index of each", () => {
@@ -44,13 +44,28 @@ describe("ResultPanel", () => {
     const html = render(result({ cardiomegaly: 0.724 }));
     expect(html).toContain("Bóng tim to");
     expect(html).toContain("0,72");
-    expect(html.match(/cần xem lại/g)).toHaveLength(1);
+    // once as the group's header, once for screen readers on the row itself
+    expect(html.match(/cần xem lại/g)).toHaveLength(2);
+    expect(html).toMatch(/<li class="grp">.*cần xem lại.*<span class="num">1<\/span>.*data-id="cardiomegaly".*<li class="grp"><span>Ngưỡng <span class="num">0,50<\/span>/);
+    expect(html).toContain('style="left:72.4%"');
+  });
+
+  it("before any image: the findings with dashes, not counted as scores, and the model's limits", () => {
+    const html = render(null);
+    expect(html).not.toContain('data-testid="score-row"');
+    expect(html).not.toContain("<button type=\"button\" class=\"score");
+    expect(html.match(/>–</g)).toHaveLength(6);
+    expect(html.indexOf("Xẹp phổi")).toBeLessThan(html.indexOf("Đông đặc phổi"));
+    expect(html).toContain(makeT("vi")("not_evaluated"));
+    expect(html).toContain(makeT("vi")("no_tb"));
+    expect(html).not.toContain(makeT("vi")("none_above"));
   });
 
   it("none_above shows only when no score is above", () => {
     const none = makeT("vi")("none_above");
     expect(render(result())).toContain(none);
     expect(render(result({ mass: 0.5 }))).not.toContain(none);
+    expect(render(result())).not.toContain('class="grp"');
   });
 
   it("the model card names the model, its hash, the backend and what was not checked", () => {
@@ -58,7 +73,5 @@ describe("ResultPanel", () => {
     for (const text of ["cxr-densenet121", "226cd98910eb", "CPU (WebAssembly)", "Apache-2.0", "We have not evaluated this model independently.", "This model does not detect tuberculosis."]) {
       expect(html).toContain(text);
     }
-    // the button that asks the chat about the selected finding
-    expect(html).toContain("Ask about &quot;Atelectasis&quot;");
   });
 });

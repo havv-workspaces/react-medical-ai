@@ -21,7 +21,10 @@ export function DropZone({ t, onFile, ref, children }: Props) {
   const [dragging, setDragging] = useState(false);
   const onFileRef = useRef(onFile);
   onFileRef.current = onFile;
-  useImperativeHandle(ref, () => ({ pick: () => input.current?.click(), focus: () => stage.current?.focus({ preventScroll: true }) }), []);
+  useImperativeHandle(ref, () => ({ pick: () => input.current?.click(), focus: () => {
+      // only to keep a place that exists: a mouse drop with nothing focused must not draw a ring
+      if (document.activeElement !== document.body) stage.current?.focus({ preventScroll: true });
+    } }), []);
 
   // Page-wide drop target: dropping anywhere analyses the file instead of navigating to it.
   useEffect(() => {
