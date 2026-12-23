@@ -130,7 +130,7 @@ export default function App() {
               <span>{t("local_only")}</span>
             </p>
           </div>
-          <ResultPanel key={result?.at ?? "empty"} t={t} lang={lang} result={result} selected={state.selected} onSelect={(index) => dispatch({ type: "select", index })} />
+          <ResultPanel t={t} lang={lang} result={result} selected={state.selected} onSelect={(index) => dispatch({ type: "select", index })} />
         </div>
         <Suspense fallback={null}>
           <ChatPanel t={t} lang={lang} findingId={result?.scores[state.selected]?.id} request={null} />

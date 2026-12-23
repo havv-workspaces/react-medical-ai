@@ -102,3 +102,28 @@ test("the buttons of a failed file stay readable under the pointer", async ({ pa
   // the only way forward is the primary button: dark text on the bright blue
   expect([text, back]).toEqual(["rgb(3, 40, 63)", "rgb(14, 165, 233)"]);
 });
+
+test("in a short window the film column scrolls with the page", async ({ page }) => {
+  await page.setViewportSize({ width: 1000, height: 500 });
+  await page.goto("/");
+  expect(await page.locator(".film").evaluate((e) => getComputedStyle(e).position)).toBe("static");
+});
+
+test.describe("while the model is on its way", () => {
+  test.use({ serviceWorkers: "block" });
+
+  test("a list opened early stays open when the scores arrive", async ({ page }) => {
+    let release = () => {};
+    const gate = new Promise<void>((done) => (release = done));
+    await page.route("**/models/**", async (route) => {
+      await gate;
+      await route.continue();
+    });
+    await page.goto("/");
+    await choose(page, "film.png", synthetic().png);
+    await page.getByRole("button", { name: "Xem đủ 18 dấu hiệu" }).click();
+    await expect(page.getByRole("button", { name: "Thu gọn danh sách" })).toBeVisible();
+    release();
+    await expect(page.locator(rows)).toHaveCount(18);
+  });
+});

@@ -117,6 +117,13 @@ main {
   min-width: 0;
 }
 
+/* a pinned column taller than the window would hide its own controls */
+@media (max-height: 620px) {
+  .film {
+    position: static;
+  }
+}
+
 /* Scores: one scale, one threshold line through every row */
 .results {
   min-width: 0;
