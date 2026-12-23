@@ -14,6 +14,8 @@ interface Options {
   sform?: number[][] | null;
   qform?: { b: number; c: number; d: number; offset: number[]; qfac: number } | null;
   spacing?: number[];
+  /** xyzt_units: 1 metre, 2 millimetre, 3 micron. */
+  units?: number;
   gzip?: boolean;
   bigEndian?: boolean;
   /** Header only: no voxel data at all. */
@@ -21,7 +23,7 @@ interface Options {
 }
 const IDENTITY = [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0]];
 
-function nii({ dims = [8, 8, 8], type = "int16", data, slope = 1, inter = 0, sform = IDENTITY, qform = null, spacing = [1, 1, 1], gzip = false, bigEndian = false, noData = false }: Options = {}): Blob {
+function nii({ dims = [8, 8, 8], type = "int16", data, slope = 1, inter = 0, sform = IDENTITY, qform = null, spacing = [1, 1, 1], gzip = false, bigEndian = false, noData = false, units = 0 }: Options = {}): Blob {
   const count = dims.reduce((a, b) => a * Math.max(b, 0), 1);
   const [code, bits] = TYPES[type];
   const bytes = new Uint8Array(352 + (noData ? 0 : count * (bits / 8)));
@@ -35,6 +37,7 @@ function nii({ dims = [8, 8, 8], type = "int16", data, slope = 1, inter = 0, sfo
   v.setFloat32(76, qform?.qfac ?? 1, le);
   spacing.forEach((s, i) => v.setFloat32(80 + 4 * i, s, le));
   v.setFloat32(108, 352, le);
+  v.setUint8(123, units);
   v.setFloat32(112, slope, le);
   v.setFloat32(116, inter, le);
   if (qform) {
@@ -173,6 +176,34 @@ describe("prepare: what is read", () => {
     const volume = await open({ dims: [10, 10, 10], data: ramp(1000, (i) => i) }, LIMITS, "mr");
     expect(volume.range.level).toBeCloseTo(499.5, -1);
     expect(volume.range.width).toBeCloseTo(960, -1);
+  });
+
+  it("keeps a usable window for values far below 1", async () => {
+    const data = ramp(512, (i) => (i / 511) * 0.003);
+    const volume = await open({ type: "float32", data }, LIMITS, "mr");
+    expect(volume.range.width).toBeGreaterThan(0.002);
+    expect(volume.range.width).toBeLessThan(0.0031);
+    expect((await open({ data: ramp(512, () => 7) }, LIMITS, "mr")).range.width).toBeGreaterThan(0);
+  });
+
+  it("reads metres and microns as millimetres", async () => {
+    for (const [units, size] of [[1, 0.001], [3, 1000], [2, 1], [0, 1]] as const) {
+      const sform = [[size, 0, 0, size * 4], [0, size, 0, 0], [0, 0, size, 0]];
+      const out = read((await open({ units, sform, spacing: [size, size, size] })).planes);
+      out.affine.flat().forEach((x, i) => expect(x, `units ${units}`).toBeCloseTo([1, 0, 0, 4, 0, 1, 0, 0, 0, 0, 1, 0][i]!, 4));
+    }
+    const fine = read((await open({ sform: [[0.005, 0, 0, 0], [0, 0.005, 0, 0], [0, 0, 0.005, 0]], spacing: [0.005, 0.005, 0.005] })).planes);
+    expect(fine.affine[0]![0]).toBeCloseTo(0.005, 6);
+  });
+
+  it("treats a huge no-data value like NaN", async () => {
+    const out = read((await open({ type: "float32", data: ramp(512, (i) => (i === 0 ? -3.4e38 : i)) })).planes);
+    expect(out.value(0)).toBeCloseTo(1, 1);
+    expect(out.value(511)).toBeCloseTo(511, 1);
+  });
+
+  it("counts 8-bit voxels as the int16 they become", async () => {
+    await fails({ dims: [1000, 1000, 400], type: "uint8", noData: true }, "ct_too_large");
   });
 
   it("says ct_memory when the memory cannot be had", async () => {

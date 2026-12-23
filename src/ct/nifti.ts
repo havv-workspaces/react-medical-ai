@@ -70,7 +70,8 @@ function parseHeader(bytes: Uint8Array): Head {
   const known = TYPES[type] ?? fail("ct_corrupt");
   if (dims[2] < MIN_SLICES) fail("ct_few_slices");
   if (dims[2] > MAX_SLICES) fail("ct_many_slices");
-  if (dims[0] * dims[1] * dims[2] * known.bytes > MAX_RAW) fail("ct_too_large");
+  // what is read, or what it becomes: every voxel ends as two bytes at least
+  if (dims[0] * dims[1] * dims[2] * Math.max(2, known.bytes) > MAX_RAW) fail("ct_too_large");
   const offset = v.getFloat32(108, true);
   if (!Number.isInteger(offset) || offset < DATA_AT || offset > 16_000_000) fail("ct_corrupt");
 
@@ -78,6 +79,9 @@ function parseHeader(bytes: Uint8Array): Head {
   if (spacing.some((s) => !Number.isFinite(s) || s === 0)) fail("ct_corrupt");
   const [dx, dy, dz] = spacing as Dims;
   const f = (at: number) => v.getFloat32(at, true);
+  // the unit of every position in the header; unstated means millimetres
+  const unit = v.getUint8(123) & 7;
+  const mm = unit === 1 ? 1000 : unit === 3 ? 0.001 : 1;
   let affine: number[][];
   let oriented = true;
   if (v.getInt16(254, true) > 0) {
@@ -95,9 +99,12 @@ function parseHeader(bytes: Uint8Array): Head {
     oriented = false;
     affine = [[dx, 0, 0, 0], [0, dy, 0, 0], [0, 0, dz, 0]];
   }
-  const [[a, b, c], [d, e, g], [h, i, j]] = affine as [number[], number[], number[]] as [[number, number, number], [number, number, number], [number, number, number]];
+  affine = affine.map((row) => row.map((x) => x * mm));
+  const [[a, b, c], [d, e, g], [h, i, j]] = affine as [[number, number, number], [number, number, number], [number, number, number]];
   const det = a * (e * j - g * i) - b * (d * j - g * h) + c * (d * i - e * h);
-  if (!affine.flat().every(Number.isFinite) || !(Math.abs(det) > 1e-6)) fail("ct_corrupt");
+  // flat or folded, measured against the voxel's own size, which may be far under a millimetre
+  const size = Math.hypot(a, d, h) * Math.hypot(b, e, i) * Math.hypot(c, g, j);
+  if (!affine.flat().every(Number.isFinite) || !(Math.abs(det) > 1e-6 * size)) fail("ct_corrupt");
 
   let slope = f(112);
   let inter = f(116);
@@ -109,13 +116,16 @@ function parseHeader(bytes: Uint8Array): Head {
 /** int16 voxels with room before them for the header, so that writing the file needs no second copy. */
 const voxels = (n: number): Int16Array<ArrayBuffer> => new Int16Array(new ArrayBuffer(DATA_AT + 2 * n), DATA_AT, n);
 
-/** Any other number type to int16 over its own range; NaN and infinity become the minimum. */
+/** NaN, infinity, and the huge numbers some tools write for "no data". */
+const usable = (x: number) => Math.abs(x) < 1e30;
+
+/** Any other number type to int16 over its own range; unusable values become the minimum. */
 function quantise(raw: ArrayLike<number>, slope: number, inter: number) {
   let lo = Infinity;
   let hi = -Infinity;
   for (let i = 0; i < raw.length; i++) {
     const x = raw[i]! * slope + inter;
-    if (!Number.isFinite(x)) continue;
+    if (!usable(x)) continue;
     if (x < lo) lo = x;
     if (x > hi) hi = x;
   }
@@ -124,7 +134,7 @@ function quantise(raw: ArrayLike<number>, slope: number, inter: number) {
   const data = voxels(raw.length);
   for (let i = 0; i < raw.length; i++) {
     const x = raw[i]! * slope + inter;
-    data[i] = Math.round(((Number.isFinite(x) ? x : lo) - lo) / step) - 32768;
+    data[i] = Math.round(((usable(x) ? x : lo) - lo) / step) - 32768;
   }
   return { data, slope: step, inter: lo + 32768 * step };
 }
@@ -349,7 +359,7 @@ async function volumeFrom(file: Blob, limits: Limits, kind: "ct" | "mr" | undefi
     solid = { ...solid, data: body === planes.data ? voxelCopy(body) : body };
   }
   const solidFile = solid.data === planes.data ? planesFile : toFile(solid, slope, inter);
-  return { planes: planesFile, solid: solidFile, kind: is, original, shown: planes.dims, notices, range: { level: (p2 + p98) / 2, width: Math.max(1, p98 - p2) } };
+  return { planes: planesFile, solid: solidFile, kind: is, original, shown: planes.dims, notices, range: { level: (p2 + p98) / 2, width: p98 > p2 ? p98 - p2 : Math.abs(slope) } };
 }
 
 export async function prepare(file: Blob, limits: Limits, kind?: "ct" | "mr"): Promise<Volume> {
