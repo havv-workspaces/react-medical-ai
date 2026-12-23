@@ -4,6 +4,7 @@ import { ChevronRight, X } from "lucide-react";
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent, type KeyboardEvent } from "react";
 import suggestions from "../../vendor/rust-medical-ai/contracts/suggestions.json";
 import topics from "../../vendor/rust-medical-ai/contracts/topics.json";
+import type { CxrErrorCode } from "../cxr/types";
 import { findingName, type Lang, type Translate } from "../i18n";
 import { Mun, MunBubble } from "../mun/Mun";
 import { MunFigure } from "../mun/MunFigure";
@@ -19,6 +20,8 @@ interface Props {
   lang: Lang;
   /** What the page is doing with the image; Mun shows it. */
   phase: State["phase"];
+  /** Why there are no scores, when phase is "error". */
+  errorCode?: CxrErrorCode;
   /** The finding selected in the results, if any: it picks the suggested questions. */
   findingId: string | undefined;
   /** Tests pass their own. */
@@ -39,7 +42,7 @@ function usePhone(): boolean {
   );
 }
 
-export function ChatPanel({ t, lang, phase, findingId, chat: given }: Props) {
+export function ChatPanel({ t, lang, phase, errorCode, findingId, chat: given }: Props) {
   const widget = useRef<HTMLDivElement>(null);
   const [chat] = useState(
     () =>
@@ -109,7 +112,7 @@ export function ChatPanel({ t, lang, phase, findingId, chat: given }: Props) {
   const topic = topics.find((x) => x.findingIds.includes(findingId ?? ""))?.id;
   const offered = (suggestions as Suggestion[]).filter((s) => s.topicId === topic);
   const { quota, turns } = state;
-  const mun = useMun({ phase, turns, open, phone, panel });
+  const mun = useMun({ phase, errorCode, turns, open, phone, panel });
   const name = findingId ? findingName(findingId, lang) : undefined;
 
   const status = (turn: ChatTurn) => !turn.answer && !turn.error && t(turn.stage === "writing" ? "chat.writing" : "chat.searching");

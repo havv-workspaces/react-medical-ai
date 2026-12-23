@@ -9,7 +9,7 @@ export function MunBubble({ t, view, name }: { t: Translate; view: MunView; name
   if (state === "walk") return null;
   return (
     <p className="mun-bubble" aria-hidden="true" data-off={!view.bubble || undefined}>
-      {t(`mun.${state}`, { name: name?.toLowerCase() ?? "" })}
+      {t(state === "oops" && view.modelFailed ? "mun.stuck" : `mun.${state}`, { name: name?.toLowerCase() ?? "" })}
     </p>
   );
 }

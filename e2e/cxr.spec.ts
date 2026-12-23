@@ -90,6 +90,18 @@ test.describe("while the model never arrives", () => {
   });
 });
 
+test.describe("when the model cannot be downloaded", () => {
+  test.use({ serviceWorkers: "block" });
+
+  test("Mun does not blame the file", async ({ page }) => {
+    await page.route("**/models/**", (route) => route.abort());
+    await page.goto("/");
+    await choose(page, "film.png", synthetic().png);
+    await expect(page.getByRole("alert")).toBeVisible();
+    await expect(page.locator(".mun-home .mun-bubble")).toHaveText("Ơ, Mun chưa tính được điểm. Bạn thử lại nhé.");
+  });
+});
+
 test("the buttons of a failed file stay readable under the pointer", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "light" });
   await page.goto("/");

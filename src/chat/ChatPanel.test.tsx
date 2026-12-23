@@ -1,5 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import type { CxrErrorCode } from "../cxr/types";
 import { makeT } from "../i18n";
 import { Answer } from "./Answer";
 import { ChatPanel } from "./ChatPanel";
@@ -43,6 +44,16 @@ describe("answers", () => {
 });
 
 describe("ChatPanel", () => {
+  it("Mun blames the file only when the file was the problem", () => {
+    const line = (errorCode: CxrErrorCode, lang: "vi" | "en" = "vi") =>
+      renderToStaticMarkup(<ChatPanel t={makeT(lang)} lang={lang} phase="error" errorCode={errorCode} findingId={undefined} chat={controller({ turns: [] })} />);
+    expect(line("corrupt")).toContain("tệp này chưa mở được");
+    for (const code of ["model_unavailable", "model_corrupt", "inference_failed"] as const) {
+      expect(line(code), code).toContain("Ơ, Mun chưa tính được điểm. Bạn thử lại nhé.");
+      expect(line(code, "en"), code).toContain("Hmm, Mun could not work out the scores. Try again.");
+    }
+  });
+
   it("is opened by Mun, and starts closed", () => {
     const html = panel({ turns: [] });
     expect(html).toMatch(/<button[^>]*aria-label="Hỏi Mun"[^>]*aria-expanded="false"/);

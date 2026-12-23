@@ -1,6 +1,7 @@
 // Mun's life on the page: moods, routines, dragging, where he stands. The rules are in mood.ts and position.ts.
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type RefObject } from "react";
 import type { ChatTurn } from "../chat/state";
+import type { CxrErrorCode } from "../cxr/types";
 import type { State } from "../state";
 import { moodMs, munState, reaction, ROUTINES, type Mood, type MunState } from "./mood";
 import { CORNERS, munPosition, nearestCorner, type Corner } from "./position";
@@ -14,10 +15,14 @@ const STROLL = 160;
 const STROLL_BACK = 1700;
 const ROLL_MS = 1150;
 
+const MODEL_ERRORS: readonly CxrErrorCode[] = ["model_unavailable", "model_corrupt", "inference_failed"];
+
 const reducedMotion = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 export interface MunView {
   state: MunState;
+  /** The model, not the file, is why there are no scores. */
+  modelFailed: boolean;
   bubble: boolean;
   rolling: boolean;
   dragging: boolean;
@@ -40,6 +45,7 @@ export interface MunView {
 
 interface Props {
   phase: State["phase"];
+  errorCode?: CxrErrorCode;
   turns: readonly ChatTurn[];
   open: boolean;
   phone: boolean;
@@ -47,7 +53,7 @@ interface Props {
   panel: RefObject<HTMLElement | null>;
 }
 
-export function useMun({ phase, turns, open, phone, panel }: Props): MunView {
+export function useMun({ phase, errorCode, turns, open, phone, panel }: Props): MunView {
   const root = useRef<HTMLDivElement>(null);
   const [mood, setMood] = useState<Mood | null>(null);
   const [corner, setCorner] = useState<Corner>(CORNERS[0]!);
@@ -273,5 +279,5 @@ export function useMun({ phase, turns, open, phone, panel }: Props): MunView {
     },
   };
 
-  return { state, bubble, rolling: rolling || !!dragging, dragging: !!dragging, blink, ready, place, root, handlers };
+  return { state, modelFailed: !!errorCode && MODEL_ERRORS.includes(errorCode), bubble, rolling: rolling || !!dragging, dragging: !!dragging, blink, ready, place, root, handlers };
 }
