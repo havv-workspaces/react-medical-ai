@@ -34,7 +34,8 @@ export function munPosition(p: Placement): { x: number; y: number; side: "left" 
   const { viewport, size, phase, stage, panel, dragging, corner, stroll } = p;
   let at: Point;
   if (dragging) at = dragging;
-  else if (phase === "working" && stage) at = { x: stage.right - size.w - 12, y: Math.min(stage.bottom - size.h - 70, viewport.h - size.h - 12) };
+  // 100: clear of the progress panel and its button at the foot of the film
+  else if (phase === "working" && stage) at = { x: stage.right - size.w - 12, y: Math.min(stage.bottom - size.h - 100, viewport.h - size.h - 12) };
   else if (panel) at = { x: panel.left + 10, y: panel.top - size.h + 22 };
   else {
     const home = cornerAt(corner, p);

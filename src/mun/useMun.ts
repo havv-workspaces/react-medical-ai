@@ -33,8 +33,8 @@ export interface MunView {
     onPointerUp: () => void;
     onPointerCancel: () => void;
     onLostPointerCapture: () => void;
-    /** True when the click was a press of Mun, not the end of a drag or a long stroke. */
-    onClick: () => boolean;
+    /** True when the click was a press of Mun, not the end of a drag or a long stroke. A key press always is. */
+    onClick: (byKeyboard: boolean) => boolean;
   };
 }
 
@@ -263,8 +263,9 @@ export function useMun({ phase, turns, open, phone, panel }: Props): MunView {
     onPointerUp: release,
     onPointerCancel: release,
     onLostPointerCapture: release,
-    onClick: () => {
-      const real = !dragged.current && !stroked.current;
+    onClick: (byKeyboard) => {
+      // a touch drag or a long press sends no click, so its mark may still be set here
+      const real = byKeyboard || (!dragged.current && !stroked.current);
       dragged.current = false;
       stroked.current = false;
       if (real) feel("meow");

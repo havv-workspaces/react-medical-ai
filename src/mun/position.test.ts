@@ -18,9 +18,9 @@ describe("munPosition", () => {
   });
 
   it("goes to the film while it is read, and sits on the open box", () => {
-    expect(at({ phase: "working" })).toEqual([819, 493]);
+    expect(at({ phase: "working" })).toEqual([819, 463]);
     expect(at({ panel: { left: 1016, top: 343 } })).toEqual([1026, 227]);
-    expect(at({ phase: "working", panel: { left: 1016, top: 343 }, corner: "tl" })).toEqual([819, 493]);
+    expect(at({ phase: "working", panel: { left: 1016, top: 343 }, corner: "tl" })).toEqual([819, 463]);
   });
 
   it("strolls towards the middle of the page", () => {

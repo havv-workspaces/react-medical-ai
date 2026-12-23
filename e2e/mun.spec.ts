@@ -171,3 +171,32 @@ test("a newly asked question is scrolled into sight in a short box", async ({ pa
   await box(page).locator(".chat__suggestions button:not(.chat__ask)").last().click();
   await expect(box(page).locator(".chat__question")).toBeInViewport({ ratio: 1 });
 });
+
+// a touch drag or a long press sends no click; the key press that follows must still count
+test("Enter opens the box also after a press on Mun that ended in no click", async ({ page }) => {
+  await page.goto("/");
+  await arrived(page);
+  const at = await munBox(page);
+  await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
+  await page.mouse.down();
+  await page.waitForTimeout(900); // a long stroke
+  await page.keyboard.press("Enter");
+  await expect(box(page)).toBeVisible();
+  await page.mouse.up();
+});
+
+test.describe("while the model has not come", () => {
+  test.use({ serviceWorkers: "block" });
+
+  test("Mun stands clear of the button for another image", async ({ page }) => {
+    await page.route("**/models/**", () => new Promise(() => undefined));
+    await page.goto("/");
+    await choose(page, "film.png", synthetic().png);
+    const other = page.getByRole("button", { name: "Chọn ảnh khác" });
+    await expect(other).toBeVisible();
+    await arrived(page);
+    const [button, at] = [(await other.boundingBox())!, await munBox(page)];
+    const overlap = at.x < button.x + button.width && at.x + at.width > button.x && at.y < button.y + button.height && at.y + at.height > button.y;
+    expect(overlap).toBe(false);
+  });
+});

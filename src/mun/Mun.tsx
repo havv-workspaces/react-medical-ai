@@ -62,7 +62,7 @@ export function Mun({ t, view, name, open, phone, buttonRef, onToggle }: Props) 
         onPointerUp={handlers.onPointerUp}
         onPointerCancel={handlers.onPointerCancel}
         onLostPointerCapture={handlers.onLostPointerCapture}
-        onClick={() => handlers.onClick() && onToggle()}
+        onClick={(e) => handlers.onClick(e.detail === 0) && onToggle()}
       >
         <MunFigure state={view.state} blink={view.blink} />
       </button>
