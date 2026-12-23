@@ -84,6 +84,16 @@ describe("chat state", () => {
     expect(chat.get().turns.map((t) => [t.question, t.answer?.text])).toEqual([["hai", "trả lời 2"]]);
   });
 
+  it("retrying an older question drops the one still waiting, and leaves no turn without an end", async () => {
+    const { chat, asked } = setup([failing("network"), hanging()]);
+    await chat.send("một");
+    const waiting = chat.send("hai");
+    await vi.waitFor(() => expect(asked).toHaveLength(2));
+    await chat.retry(chat.get().turns[0]!.id);
+    await waiting;
+    expect(chat.get().turns.map((t) => [t.question, t.answer?.text, t.error?.code])).toEqual([["một", "trả lời 3", undefined]]);
+  });
+
   it("stops waiting after a minute and says the connection failed", async () => {
     vi.useFakeTimers();
     try {

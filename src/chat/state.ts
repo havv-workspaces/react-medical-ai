@@ -153,9 +153,9 @@ export function createChat({ api, solve }: { api: Api; solve: (siteKey: string) 
     retry: (id) => {
       const turn = state.turns.find((t) => t.id === id && t.error);
       if (!turn) return Promise.resolve();
-      pending?.abort();
       const { error: _, ...again } = turn;
-      patch(id, () => again);
+      // taken before the error is cleared, so the retried turn is among the finished ones that stay
+      set({ ...state, turns: replacePending().map((t) => (t.id === id ? again : t)) });
       return run(again);
     },
     vote: async (id, vote) => {
