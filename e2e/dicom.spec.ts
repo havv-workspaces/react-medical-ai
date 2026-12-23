@@ -195,3 +195,15 @@ test("on a short phone Mun covers neither answer nor the note", async ({ page })
     expect(apart, JSON.stringify({ answer: a, mun: b })).toBe(true);
   }
 });
+
+test("Mun says nothing over the film while it is being checked", async ({ page }) => {
+  await page.goto("/");
+  const bubble = page.locator(".mun-home .mun-bubble");
+  await expect(bubble).not.toHaveAttribute("data-off");
+  await chooseDicom(page, "film.dcm", dicom("plain12"));
+  await expect(ask(page)).toBeVisible();
+  // at once: the line would also go by itself after a while
+  await expect(bubble).toHaveAttribute("data-off", "true", { timeout: 500 });
+  await answer(page);
+  await expect(bubble).not.toHaveAttribute("data-off");
+});

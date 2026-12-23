@@ -279,5 +279,6 @@ export function useMun({ phase, errorCode, turns, open, phone, panel }: Props): 
     },
   };
 
-  return { state, modelFailed: !!errorCode && MODEL_ERRORS.includes(errorCode), bubble, rolling: rolling || !!dragging, dragging: !!dragging, blink, ready, place, root, handlers };
+  // the visitor is looking at the film: no floating line over it
+  return { state, modelFailed: !!errorCode && MODEL_ERRORS.includes(errorCode), bubble: bubble && (phase !== "confirm" || open), rolling: rolling || !!dragging, dragging: !!dragging, blink, ready, place, root, handlers };
 }
