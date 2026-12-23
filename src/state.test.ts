@@ -6,9 +6,9 @@ const result = { scores: [{ id: "a", score: 0.1, above: false }, { id: "b", scor
 const run = (...actions: Action[]): State => actions.reduce(reducer, initialState);
 
 describe("screen state", () => {
-  it("goes from a chosen file to a result, with the highest score selected and the overlay off", () => {
+  it("goes from a chosen file to a result, with the highest score selected and the overlay on", () => {
     const state = run({ type: "start", job: 1 }, { type: "progress", job: 1, progress: { stage: "infer" } }, { type: "done", job: 1, result });
-    expect(state).toMatchObject({ phase: "done", selected: 1, overlay: false });
+    expect(state).toMatchObject({ phase: "done", selected: 1, overlay: true });
   });
 
   it("second drop wins: news of the first job changes nothing", () => {
@@ -26,6 +26,11 @@ describe("screen state", () => {
     const state = run({ type: "start", job: 1 }, { type: "done", job: 1, result }, { type: "overlay", on: true }, { type: "start", job: 2 });
     expect(state).toMatchObject({ phase: "working", overlay: false });
     expect(state).not.toHaveProperty("result");
+  });
+
+  it("choosing a finding turns the overlay back on", () => {
+    const state = run({ type: "start", job: 1 }, { type: "done", job: 1, result }, { type: "overlay", on: false }, { type: "select", index: 2 });
+    expect(state).toMatchObject({ selected: 2, overlay: true });
   });
 
   it("keeps the code of a failure", () => {

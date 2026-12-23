@@ -3,32 +3,41 @@ import { useEffect, useRef } from "react";
 import type { CxrCrop } from "../cxr/types";
 
 const SIZE = 224;
-const MAX_ALPHA = 0.6;
+const MAX_ALPHA = 0.62;
 
-/** Bilinear upscaling of a square map, sampled at pixel centres. */
-export function upscale(map: Float32Array, from: number, to: number): Float32Array {
+const FLOOR = 0.12;
+
+/** Cubic B-spline weight. */
+const spline = (u: number): number => {
+  const a = Math.abs(u);
+  return a < 1 ? (4 - 6 * a * a + 3 * a * a * a) / 6 : a < 2 ? (2 - a) ** 3 / 6 : 0;
+};
+
+/** The square map as a smooth picture: peak 1, faint areas cleared. */
+export function influence(map: Float32Array, from: number, to: number): Float32Array {
+  const taps = Array.from({ length: to }, (_, i) => {
+    const p = ((i + 0.5) * from) / to - 0.5;
+    const f = Math.floor(p);
+    return [-1, 0, 1, 2].map((d) => [Math.max(0, Math.min(from - 1, f + d)), spline(p - f - d)] as const);
+  });
   const out = new Float32Array(to * to);
-  const at = (i: number) => {
-    const p = Math.min(from - 1, Math.max(0, ((i + 0.5) * from) / to - 0.5));
-    const low = Math.floor(p);
-    return { low, high: Math.min(from - 1, low + 1), t: p - low };
-  };
+  let top = 0;
   for (let y = 0; y < to; y++) {
-    const v = at(y);
     for (let x = 0; x < to; x++) {
-      const h = at(x);
-      const top = map[v.low * from + h.low]! * (1 - h.t) + map[v.low * from + h.high]! * h.t;
-      const bottom = map[v.high * from + h.low]! * (1 - h.t) + map[v.high * from + h.high]! * h.t;
-      out[y * to + x] = top * (1 - v.t) + bottom * v.t;
+      let v = 0;
+      for (const [row, wy] of taps[y]!) for (const [col, wx] of taps[x]!) v += wy * wx * map[row * from + col]!;
+      out[y * to + x] = v;
+      top = Math.max(top, v);
     }
   }
+  if (top > 0) for (let i = 0; i < out.length; i++) out[i] = Math.max(0, (out[i]! / top - FLOOR) / (1 - FLOOR));
   return out;
 }
 
-/** Yellow to red, clear where the value is 0. */
+/** One amber colour (yellow to red would read as "red is disease"), clear where the value is 0. */
 export function heatmap(values: Float32Array): Uint8ClampedArray<ArrayBuffer> {
   const rgba = new Uint8ClampedArray(values.length * 4);
-  values.forEach((v, i) => rgba.set([255, 220 * (1 - v), 0, 255 * MAX_ALPHA * v], i * 4));
+  values.forEach((v, i) => rgba.set([251, 191, 36, 255 * MAX_ALPHA * v], i * 4));
   return rgba;
 }
 
@@ -42,7 +51,7 @@ interface Props {
 export function InfluenceOverlay({ map, crop, width, height }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
-    canvas.current?.getContext("2d")?.putImageData(new ImageData(heatmap(upscale(map, Math.sqrt(map.length), SIZE)), SIZE, SIZE), 0, 0);
+    canvas.current?.getContext("2d")?.putImageData(new ImageData(heatmap(influence(map, Math.sqrt(map.length), SIZE)), SIZE, SIZE), 0, 0);
   }, [map]);
   const percent = (part: number, whole: number) => `${(part * 100) / whole}%`;
   return (

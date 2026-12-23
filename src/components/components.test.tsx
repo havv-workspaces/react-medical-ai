@@ -16,11 +16,22 @@ describe("page parts", () => {
     expect(html).toMatch(/<svg[^>]*aria-hidden="true"/);
   });
 
-  it("the drop zone takes one image and says it stays on the device", () => {
-    const html = renderToStaticMarkup(<DropZone t={t} compact={false} onFile={() => undefined} />);
+  it("the empty stage takes one image", () => {
+    const html = renderToStaticMarkup(<DropZone t={t} onFile={() => undefined} />);
     expect(html).toContain('accept="image/png,image/jpeg,image/webp"');
     expect(html).not.toContain("multiple");
-    expect(html).toContain(t("local_only"));
+    expect(html).toContain(t("drop.title"));
+  });
+
+  it("a stage with content keeps the file input but not the invitation", () => {
+    const html = renderToStaticMarkup(
+      <DropZone t={t} onFile={() => undefined}>
+        <img src="x" alt="film" />
+      </DropZone>,
+    );
+    expect(html).toContain('type="file"');
+    expect(html).toContain('alt="film"');
+    expect(html).not.toContain(t("drop.title"));
   });
 
   it("the header names the app and offers both languages", () => {

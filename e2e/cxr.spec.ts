@@ -44,13 +44,13 @@ test("keyboard only: from the drop zone to the overlay toggle", async ({ page })
   await page.keyboard.press("Enter");
   await (await chooser).setFiles({ name: "film.png", mimeType: "image/png", buffer: synthetic().png });
   await expect(page.locator(rows)).toHaveCount(6);
-  await expect(page.getByTestId("overlay")).toHaveCount(0);
+  await expect(page.getByTestId("overlay")).toBeVisible();
   const toggle = page.getByRole("checkbox", { name: /Vùng ảnh hưởng/ });
   await page.getByRole("button", { name: /Chọn ảnh khác/ }).focus();
   await page.keyboard.press("Tab");
   await expect(toggle).toBeFocused();
   await page.keyboard.press("Space");
-  await expect(page.getByTestId("overlay")).toBeVisible();
+  await expect(page.getByTestId("overlay")).toHaveCount(0);
 });
 
 test("375 px wide: nothing scrolls sideways", async ({ page }) => {
@@ -58,7 +58,7 @@ test("375 px wide: nothing scrolls sideways", async ({ page }) => {
   await page.goto("/");
   await choose(page, "film.png", synthetic().png);
   await expect(page.locator(rows)).toHaveCount(6);
-  await page.getByRole("checkbox").check();
+  await expect(page.getByRole("checkbox")).toBeChecked();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
 

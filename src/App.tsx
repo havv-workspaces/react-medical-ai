@@ -1,5 +1,6 @@
 import { Button, useTheme, useToast } from "@workspaces/shared";
 import { registerServiceWorker } from "@workspaces/shared/sw";
+import { Monitor, RotateCcw, ImageUp, TriangleAlert } from "lucide-react";
 import { lazy, Suspense, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import type { AskRequest } from "./chat/ChatPanel";
 import { Disclaimer } from "./components/Disclaimer";
@@ -10,6 +11,7 @@ import { codeOf } from "./cxr/run";
 import type { CxrProgress } from "./cxr/types";
 import { detectLang, findingName, makeT, saveLang, type Lang, type Translate } from "./i18n";
 import { InfluenceOverlay } from "./result/InfluenceOverlay";
+import { ReadOut } from "./result/ReadOut";
 import { ResultPanel } from "./result/ResultPanel";
 import { initialState, reducer, retryable } from "./state";
 
@@ -37,6 +39,7 @@ export default function App() {
   const toast = useToast();
   const [asked, setAsked] = useState<AskRequest | null>(null);
   const jobs = useRef(0);
+  const picker = useRef<{ pick(): void }>(null);
   const t = useMemo(() => makeT(lang), [lang]);
   const tRef = useRef(t);
   tRef.current = t;
@@ -69,44 +72,63 @@ export default function App() {
   };
 
   const result = state.phase === "done" ? state.result : null;
-  const showImage = image && (state.phase === "working" || result);
   const onAsk = (findingId: string) => setAsked((last) => ({ findingId, n: (last?.n ?? 0) + 1 }));
+  const percent = state.phase === "working" && state.progress.stage === "download" && state.progress.total ? Math.round((state.progress.loaded * 100) / state.progress.total) : 0;
+  const pick = () => picker.current?.pick();
+  const frame = result ? { aspectRatio: `${result.width} / ${result.height}`, width: `min(100%, calc(var(--stage-h) * ${result.width / result.height}))`, height: "auto" } : undefined;
   return (
     <div className="app">
       <Header t={t} lang={lang} theme={theme} onLang={onLang} onTheme={setTheme} />
       <Disclaimer t={t} />
       <main className="wrap">
-        <DropZone t={t} compact={state.phase !== "idle"} onFile={onFile} />
-        <p className="status" role="status">
-          {state.phase === "working" && progressText(t, state.progress)}
-        </p>
-        {state.phase === "error" && (
-          <div className="failure" role="alert">
-            <p>{t(`error.${state.code}`)}</p>
-            {retryable(state.code) && image && <Button onClick={() => analyse(image.file)}>{t("retry")}</Button>}
+        <div className="bench">
+          <div className="film">
+            <DropZone t={t} onFile={onFile} ref={picker}>
+              {state.phase === "error" ? (
+                <div className="fail">
+                  <p role="alert">
+                    <TriangleAlert size={24} aria-hidden="true" />
+                    <span>{t(`error.${state.code}`)}</span>
+                  </p>
+                  <div>
+                    {retryable(state.code) && image && (
+                      <Button variant="primary" onClick={() => analyse(image.file)}>
+                        <RotateCcw size={18} aria-hidden="true" /> {t("retry")}
+                      </Button>
+                    )}
+                    <Button onClick={pick}>
+                      <ImageUp size={18} aria-hidden="true" /> {t("drop.another")}
+                    </Button>
+                  </div>
+                </div>
+              ) : image && state.phase !== "idle" ? (
+                <>
+                  <div className="frame" style={frame}>
+                    <img src={image.url} alt={t("image.alt")} />
+                    {result && state.overlay && <InfluenceOverlay map={result.maps[state.selected]!} crop={result.crop} width={result.width} height={result.height} />}
+                  </div>
+                  {state.phase === "working" && (
+                    <div className="prog" aria-hidden="true">
+                      <p>{progressText(t, state.progress)}</p>
+                      <div className="bar" data-busy={state.progress.stage !== "download"}>
+                        <span style={state.progress.stage === "download" ? { width: `${percent}%` } : undefined} />
+                      </div>
+                    </div>
+                  )}
+                </>
+              ) : undefined}
+            </DropZone>
+            <p className="sr-only" role="status">
+              {state.phase === "working" && progressText(t, state.progress)}
+            </p>
+            {result && <ReadOut t={t} lang={lang} score={result.scores[state.selected]!} overlay={state.overlay} onOverlay={(on) => dispatch({ type: "overlay", on })} onPick={pick} />}
+            <p className="local">
+              <Monitor size={20} aria-hidden="true" />
+              <span>{t("local_only")}</span>
+            </p>
           </div>
-        )}
-        {showImage && (
-          <div className="bench">
-            <figure className="viewer">
-              <div className="viewer__frame">
-                <img src={image.url} alt={t("image.alt")} />
-                {result && state.overlay && <InfluenceOverlay map={result.maps[state.selected]!} crop={result.crop} width={result.width} height={result.height} />}
-              </div>
-              {result && (
-                <figcaption>
-                  <label className="check">
-                    <input type="checkbox" checked={state.overlay} onChange={(e) => dispatch({ type: "overlay", on: e.target.checked })} />
-                    <span>
-                      {t("overlay")}: {findingName(result.scores[state.selected]!.id, lang)}
-                    </span>
-                  </label>
-                </figcaption>
-              )}
-            </figure>
-            {result && <ResultPanel key={result.at} t={t} lang={lang} result={result} selected={state.selected} onSelect={(index) => dispatch({ type: "select", index })} onAsk={onAsk} />}
-          </div>
-        )}
+          {result && <ResultPanel key={result.at} t={t} lang={lang} result={result} selected={state.selected} onSelect={(index) => dispatch({ type: "select", index })} onAsk={onAsk} />}
+        </div>
         <Suspense fallback={null}>
           <ChatPanel t={t} lang={lang} findingId={result?.scores[state.selected]?.id} request={asked} />
         </Suspense>

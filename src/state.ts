@@ -19,7 +19,7 @@ export type Action =
 export const initialState: State = { job: 0, selected: 0, overlay: false, phase: "idle" };
 
 export function reducer(state: State, action: Action): State {
-  if (action.type === "select") return { ...state, selected: action.index };
+  if (action.type === "select") return { ...state, selected: action.index, overlay: true };
   if (action.type === "overlay") return { ...state, overlay: action.on };
   if (action.type === "start") return { job: action.job, selected: 0, overlay: false, phase: "working", progress: { stage: "prepare" } };
   if (action.job !== state.job) return state;
@@ -28,7 +28,7 @@ export function reducer(state: State, action: Action): State {
   if (action.type === "failed") return { ...base, phase: "error", code: action.code };
   const { scores } = action.result;
   const highest = scores.reduce((best, s, i) => (s.score > scores[best]!.score ? i : best), 0);
-  return { ...base, selected: highest, phase: "done", result: action.result };
+  return { ...base, selected: highest, overlay: true, phase: "done", result: action.result };
 }
 
 /** Trying the same file again only helps when the model, not the image, was the problem. */

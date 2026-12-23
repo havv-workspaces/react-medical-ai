@@ -1,22 +1,26 @@
-import { ScanLine } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { ImageUp } from "lucide-react";
+import { useEffect, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from "react";
 import type { Translate } from "../i18n";
+import "./Stage.css";
 
 interface Props {
   t: Translate;
-  /** A smaller zone once an image is on screen. */
-  compact: boolean;
   onFile: (file: File) => void;
+  /** Lets a button outside the stage open the file picker. */
+  ref?: Ref<{ pick(): void }>;
+  /** What the stage shows once a file was chosen; without it, the invitation to choose one. */
+  children?: ReactNode;
 }
 
 const ACCEPT = "image/png,image/jpeg,image/webp";
 const hasFiles = (e: DragEvent): boolean => Array.from(e.dataTransfer?.types ?? []).includes("Files");
 
-export function DropZone({ t, compact, onFile }: Props) {
+export function DropZone({ t, onFile, ref, children }: Props) {
   const input = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
   const onFileRef = useRef(onFile);
   onFileRef.current = onFile;
+  useImperativeHandle(ref, () => ({ pick: () => input.current?.click() }), []);
 
   // Page-wide drop target: dropping anywhere analyses the file instead of navigating to it.
   useEffect(() => {
@@ -56,7 +60,7 @@ export function DropZone({ t, compact, onFile }: Props) {
   }, []);
 
   return (
-    <div className="drop" data-dragging={dragging} data-compact={compact}>
+    <div className="stage" data-drag={dragging}>
       <input
         ref={input}
         type="file"
@@ -70,12 +74,18 @@ export function DropZone({ t, compact, onFile }: Props) {
           if (file) onFile(file);
         }}
       />
-      <button type="button" className="drop__btn" onClick={() => input.current?.click()}>
-        <ScanLine size={28} aria-hidden="true" />
-        <span className="drop__title">{t(dragging ? "drop.active" : compact ? "drop.another" : "drop.title")}</span>
-        <span className="drop__hint">{t("drop.hint")}</span>
-      </button>
-      <p className="note">{t("local_only")}</p>
+      {children ?? (
+        <button type="button" className="drop" onClick={() => input.current?.click()}>
+          <i />
+          <i />
+          <i />
+          <i />
+          <ImageUp size={32} aria-hidden="true" />
+          <b>{t("drop.title")}</b>
+          <span>{t("drop.hint")}</span>
+        </button>
+      )}
+      {dragging && <div className="dragmsg">{t("drop.active")}</div>}
     </div>
   );
 }
