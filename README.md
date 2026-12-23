@@ -5,7 +5,7 @@ anywhere.
 
 A chatbot answers questions about lung and heart findings, in Vietnamese, with its sources. The server gets your question,
 the last two exchanges, the name of the finding if you press "Ask about", and your useful/not useful votes. No login; the server
-does not log questions or answers.
+does not log questions or answers. Suggested questions carry their answers in the page and send nothing.
 
 **For research and learning only. Not a substitute for a doctor.** The model does not detect tuberculosis and has not
 been evaluated by us on an outside test set. A score is not the probability of disease.

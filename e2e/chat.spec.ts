@@ -76,3 +76,18 @@ test("375 px: the chat opens as a sheet and keeps the conversation when closed",
   await page.getByRole("button", { name: "Mở trợ lý" }).click();
   await expect(sheet.locator(".answer__text")).toContainText("Câu trả lời thử");
 });
+
+test("a suggested question shows its answer and sends nothing", async ({ page }) => {
+  await page.goto("/");
+  await choose(page, "film.png", synthetic().png);
+  await page.getByRole("button", { name: "Xem đủ 18 dấu hiệu" }).click();
+  await page.locator(".score", { hasText: "Viêm phổi" }).click();
+  const offered = page.locator(".chat__suggestions").getByRole("button", { name: "Viêm phổi là gì?" });
+  await expect(offered).toBeVisible();
+  const calls: string[] = [];
+  page.on("request", (r) => calls.push(r.url()));
+  await offered.click();
+  await expect(page.locator(".answer__text")).toContainText("nhiễm trùng phổi cấp tính");
+  await expect(page.locator(".answer__sources")).toContainText("QĐ 2147/QĐ-BYT");
+  expect(calls.filter((u) => u.includes("/api/") || u.includes("cloudflare"))).toEqual([]);
+});
