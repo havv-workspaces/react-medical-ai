@@ -30,3 +30,15 @@ export const MIN_SLICES = 8;
 export const MAX_RAW = 600_000_000;
 export const PLANES_COMPUTER = 512 * 512 * 300;
 export const SMALL = 256 ** 3;
+
+export interface SeriesChoice {
+  crc: string;
+  kind: "CT" | "MR";
+  images: number;
+  rows: number;
+  columns: number;
+}
+export type Step = { step: "download" | "unzip" | "list" | "convert" | "prepare"; fraction?: number };
+
+export type CtWorkerRequest = { type: "unzip"; file: Blob } | { type: "prepare"; file: Blob; limits: Limits; kind?: "ct" | "mr" | undefined };
+export type CtWorkerResponse = { type: "ready" } | { type: "files"; files: File[] } | { type: "volume"; volume: Volume } | { type: "error"; code: CtErrorCode };

@@ -1,2 +1,5 @@
 *.onnx binary
 *.png binary
+*.dcm binary
+*.zip binary
+*.nii.gz binary

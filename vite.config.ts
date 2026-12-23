@@ -34,6 +34,8 @@ export default defineConfig({
   // CSP has no data: for fonts/workers: never inline assets (fonts, wasm).
   build: { assetsInlineLimit: 0 },
   worker: { format: "es" },
+  // its worker is found next to its own module; Vite's dev pre-bundle would lose it
+  optimizeDeps: { exclude: ["@niivue/dcm2niix"] },
   // Playwright specs live in e2e/ and run with `pnpm e2e`, not under vitest.
   test: { exclude: ["e2e/**", "node_modules/**", "dist/**", "vendor/**"] },
 });
