@@ -44,6 +44,13 @@ describe("answers", () => {
 });
 
 describe("ChatPanel", () => {
+  it("says Mun is an AI, and asks for no personal details next to the box", () => {
+    expect(panel({ turns: [] })).toContain("Mun là trợ lý AI.");
+    expect(panel({ turns: [] })).toMatch(/Đừng nhập tên hay thông tin cá nhân\.<\/p><form class="chat__form"/);
+    expect(panel({ turns: [] }, "en")).toContain("Mun is an AI assistant.");
+    expect(panel({ turns: [] }, "en")).toContain("Do not type names or personal details.");
+  });
+
   it("Mun blames the file only when the file was the problem", () => {
     const line = (errorCode: CxrErrorCode, lang: "vi" | "en" = "vi") =>
       renderToStaticMarkup(<ChatPanel t={makeT(lang)} lang={lang} phase="error" errorCode={errorCode} findingId={undefined} chat={controller({ turns: [] })} />);

@@ -176,6 +176,7 @@ export function ChatPanel({ t, lang, phase, errorCode, findingId, chat: given }:
         </div>
       )}
       <div ref={widget} className="chat__widget" />
+      <p className="note">{t("chat.no_personal")}</p>
       <form className="chat__form" onSubmit={submit}>
         <textarea aria-label={t("chat.input")} placeholder={t("chat.input")} rows={2} maxLength={500} value={draft} onFocus={opened} onChange={(e) => setDraft(e.target.value)} onKeyDown={onKey} />
         <Button variant="primary" type="submit">
