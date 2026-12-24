@@ -53,13 +53,17 @@ export function createHandler({ post, load, withLock, run }: HandlerDeps) {
   let go: () => void = () => undefined;
   const serve = async (planes: ArrayBuffer) => {
     await load(planes);
+    // the lock helper calls at once even when the card is free: only a wait that lasts is worth saying
+    let waiting: ReturnType<typeof setTimeout> | undefined;
     await withLock(async () => {
+      clearTimeout(waiting);
+      waiting = 0 as never; // granted: a later call says nothing
       const started = new Promise<void>((resolve) => (go = resolve));
       post({ type: "loaded" });
       await started;
       post({ type: "progress", progress: { stage: "run", fraction: 0 } });
       post({ type: "done", labels: await run() });
-    }, () => post({ type: "progress", progress: { stage: "wait", fraction: 0 } }));
+    }, () => (waiting ??= setTimeout(() => post({ type: "progress", progress: { stage: "wait", fraction: 0 } }), 500)));
   };
   return (request: WorkerRequest) => {
     if (request.type === "go") return go();

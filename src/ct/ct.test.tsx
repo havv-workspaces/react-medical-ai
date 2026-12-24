@@ -93,7 +93,7 @@ describe("messages", () => {
 describe("the lobe panel", () => {
   const all = [true, true, true, true, true, true];
   const panel = (over: Partial<Parameters<typeof LobesPanel>[0]> = {}) =>
-    renderToStaticMarkup(<LobesPanel t={t} ai={{ phase: "off" }} parts={all} phone={false} supported onFind={nothing} onCancel={nothing} onParts={nothing} {...over} />);
+    renderToStaticMarkup(<LobesPanel t={t} ai={{ phase: "off" }} parts={all} phone={false} supported oriented onFind={nothing} onCancel={nothing} onParts={nothing} {...over} />);
   const labels = { planes: new Uint8Array(1), full: [1, 1, 1] as [number, number, number], solid: new ArrayBuffer(1) };
 
   it("on a phone says it needs a computer and offers nothing", () => {
@@ -116,6 +116,19 @@ describe("the lobe panel", () => {
     expect(html.match(/aria-pressed="false"/g)).toHaveLength(1);
     expect(html).toContain(t("lobes.show_all"));
     expect(html).toContain(t("lobes.caution"));
+  });
+
+  it("names no left or right for a file that does not say which way it lies", () => {
+    const html = panel({ oriented: false });
+    expect(html).toContain(t("lobes.no_orientation"));
+    expect(html).not.toContain("<button");
+    expect(panel({ oriented: false, ai: { phase: "done", labels } })).not.toContain(t("lobes.rul"));
+  });
+
+  it("does not blame memory when the AI's own code could not be loaded", () => {
+    const html = panel({ ai: { phase: "failed", code: "lobes_unavailable" } });
+    expect(html).toContain(t("lobes.unavailable"));
+    expect(html).toContain(t("retry"));
   });
 
   it("keeps one live region, which says how the search ended", () => {

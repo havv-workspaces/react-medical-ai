@@ -109,15 +109,22 @@ describe("the viewer around a lobe run", () => {
   it("stays closed a moment after a run on a large scan, however the run ended", () => {
     for (const ai of [{ phase: "done", labels }, { phase: "off" }, { phase: "nolungs" }, { phase: "failed", code: "lobes_memory" }] as const) {
       const ended = ready(reducer(reducer(shown(100_000_000), running), { type: "ai", job: 1, ai }));
-      expect(ended.settling).toBe(true);
-      expect(ready(reducer(ended, { type: "settled", job: 1 })).settling).toBe(false);
+      expect(ended.settling).toBeGreaterThan(0);
+      expect(ready(reducer(ended, { type: "settled", job: 1 })).settling).toBe(0);
     }
   });
 
   it("is drawn again at once for a small scan, or when the model never ran", () => {
-    expect(ready(reducer(reducer(shown(1000), running), { type: "ai", job: 1, ai: { phase: "off" } })).settling).toBe(false);
+    expect(ready(reducer(reducer(shown(1000), running), { type: "ai", job: 1, ai: { phase: "off" } })).settling).toBe(0);
     const downloading = reducer(shown(100_000_000), { type: "ai", job: 1, ai: { phase: "busy", progress: { stage: "download", fraction: 0.2 } } });
-    expect(ready(reducer(downloading, { type: "ai", job: 1, ai: { phase: "off" } })).settling).toBe(false);
+    expect(ready(reducer(downloading, { type: "ai", job: 1, ai: { phase: "off" } })).settling).toBe(0);
+  });
+
+  it("starts the wait again when a second run ends during it", () => {
+    const off: CtAction = { type: "ai", job: 1, ai: { phase: "off" } };
+    const once = ready(reducer(reducer(shown(100_000_000), running), off));
+    const twice = ready(reducer(reducer(once, running), off));
+    expect(twice.settling).not.toBe(once.settling);
   });
 
   it("takes the news of the search while the picture is lost", () => {

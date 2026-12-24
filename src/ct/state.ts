@@ -29,7 +29,9 @@ export function startControls(volume: Volume, narrow: boolean): Controls {
 /** The lobe search on the scan shown. */
 export type Ai = { phase: "off" } | { phase: "busy"; progress: LobesProgress } | { phase: "done"; labels: Labels } | { phase: "nolungs" } | { phase: "failed"; code: LobesError };
 
-type Shown = { volume: Volume; sample?: Sample | undefined; controls: Controls; ai: Ai; parts: boolean[]; settling: boolean };
+type Shown = { volume: Volume; sample?: Sample | undefined; controls: Controls; ai: Ai; parts: boolean[];
+  /** Not 0: the viewer stays closed a moment. It grows with each run that ends so, which starts the wait again. */
+  settling: number };
 
 /**
  * A terminated worker's memory, the graphics process's included, comes back only after a moment (measured: about two
@@ -78,13 +80,13 @@ export function reducer(state: CtState, action: CtAction): CtState {
       return state.phase === "lost" ? { ...state, phase: "ready", controls: { ...state.controls, slices: null } } : state;
   }
   if (action.job !== state.job) return state;
-  if (action.type === "settled") return state.phase === "ready" || state.phase === "lost" ? { ...state, settling: false } : state;
+  if (action.type === "settled") return state.phase === "ready" || state.phase === "lost" ? { ...state, settling: 0 } : state;
   if (action.type === "ai") {
     // a lost picture keeps the search going: its answer must not be dropped
     if (state.phase !== "ready" && state.phase !== "lost") return state;
     const { look } = state.controls;
     const ran = state.ai.phase === "busy" && state.ai.progress.stage === "run";
-    const settling = state.settling || (ran && action.ai.phase !== "busy" && state.volume.planes.byteLength > LARGE_PLANES);
+    const settling = ran && action.ai.phase !== "busy" && state.volume.planes.byteLength > LARGE_PLANES ? state.settling + 1 : state.settling;
     // found: the lobes are what was asked for; gone: a look that needs them cannot stay
     const next: Look = action.ai.phase === "done" ? "lobes" : look === "lobes" ? "lung" : look;
     return { ...state, ai: action.ai, settling, controls: { ...state.controls, look: next } };
@@ -92,7 +94,7 @@ export function reducer(state: CtState, action: CtAction): CtState {
   if (action.type === "step") return { job: state.job, phase: "loading", step: action.step };
   if (action.type === "choose") return { job: state.job, phase: "choose", series: action.series };
   if (action.type === "failed") return { job: state.job, phase: "error", code: action.code };
-  return { job: state.job, phase: "ready", volume: action.volume, sample: action.sample, controls: startControls(action.volume, action.narrow), ai: { phase: "off" }, parts: PARTS.map(() => true), settling: false };
+  return { job: state.job, phase: "ready", volume: action.volume, sample: action.sample, controls: startControls(action.volume, action.narrow), ai: { phase: "off" }, parts: PARTS.map(() => true), settling: 0 };
 }
 
 /** Trying again only helps when a download, not the scan, was the problem. */

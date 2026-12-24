@@ -25,6 +25,8 @@ let model: ArrayBuffer;
 
 async function load(planes: ArrayBuffer): Promise<void> {
   grid = toModelGrid(planes);
+  // the grid is made: the copy of the planes (up to 157 MB) is let go before the model takes its memory
+  (planes as ArrayBuffer & { transfer?(length: number): ArrayBuffer }).transfer?.(0);
   model = await loadModel(MODEL_ID, browserDeps(), {
     keepPartial: true,
     onProgress: ({ loaded, total }) => post({ type: "progress", progress: { stage: "download", fraction: loaded / total } }),
@@ -34,7 +36,9 @@ async function load(planes: ArrayBuffer): Promise<void> {
 async function run(): Promise<LobesResult> {
   // ONNX Runtime starts its threads from same-origin script URLs
   allowOwnOriginWorkerUrls(self as never, self.location.origin);
-  const ort = (await import(/* @vite-ignore */ ortUrl("jspi"))) as Ort;
+  const ort = (await import(/* @vite-ignore */ ortUrl("jspi")).catch(() => {
+    throw new Error("lobes_unavailable");
+  })) as Ort;
   ort.env.wasm.wasmPaths = "/ort/";
   ort.env.wasm.numThreads = scope.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 1) : 1;
   const [d, h, w] = PATCH;

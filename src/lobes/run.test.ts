@@ -74,7 +74,9 @@ describe("createHandler", () => {
     const { handle, sent, grant, run } = handler();
     handle({ type: "load", planes: new ArrayBuffer(1) });
     await tick();
-    // another tab holds the lock: the page is told, and keeps its viewer
+    // another tab holds the lock: after a moment the page is told, and keeps its viewer
+    expect(sent).toEqual([]);
+    await new Promise((r) => setTimeout(r, 600));
     expect(sent).toEqual([{ type: "progress", progress: { stage: "wait", fraction: 0 } }]);
     grant();
     await tick();
@@ -83,6 +85,14 @@ describe("createHandler", () => {
     handle({ type: "go" });
     await tick();
     expect(sent.slice(2)).toEqual([{ type: "progress", progress: { stage: "run", fraction: 0 } }, { type: "done", labels: null }]);
+  });
+
+  it("says nothing of waiting when the card is free", async () => {
+    const { handle, sent, grant } = handler();
+    grant();
+    handle({ type: "load", planes: new ArrayBuffer(1) });
+    await new Promise((r) => setTimeout(r, 600));
+    expect(sent).toEqual([{ type: "loaded" }]);
   });
 
   it("answers a failure with its code", async () => {

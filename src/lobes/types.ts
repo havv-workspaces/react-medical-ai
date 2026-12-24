@@ -1,6 +1,6 @@
 import type { Labels } from "./grid";
 
-export const LOBES_ERROR_CODES = ["lobes_unsupported", "lobes_too_big", "lobes_memory", "lobes_failed", "model_unavailable", "model_corrupt"] as const;
+export const LOBES_ERROR_CODES = ["lobes_unsupported", "lobes_too_big", "lobes_memory", "lobes_unavailable", "lobes_failed", "model_unavailable", "model_corrupt"] as const;
 export type LobesError = (typeof LOBES_ERROR_CODES)[number];
 export type LobesProgress = { stage: "download" | "wait" | "run"; fraction: number };
 /** Null: under 100 mL of lung, so there is nothing to show. */

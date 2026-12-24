@@ -74,9 +74,14 @@ describe("findLobes", () => {
   });
 
   it("maps a failed worker and its error answer", async () => {
+    // an error before the worker ever spoke: its file could not be had (a new deploy, or offline)
     const a = start();
     a.worker.onerror!();
-    await expect(a.result).rejects.toThrow("lobes_failed");
+    await expect(a.result).rejects.toThrow("lobes_unavailable");
+    const c = start();
+    c.worker.say({ type: "progress", progress: { stage: "download", fraction: 0 } });
+    c.worker.onerror!();
+    await expect(c.result).rejects.toThrow("lobes_failed");
     const b = start();
     b.worker.say({ type: "error", code: "lobes_memory" });
     await expect(b.result).rejects.toThrow("lobes_memory");

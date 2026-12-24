@@ -189,8 +189,10 @@ export default function CtPage({ t, lang, onViewing, onNeedGpu }: Props) {
   function keepFocus() {
     if (document.activeElement !== document.body) stage.current?.focus({ preventScroll: true });
   }
+  /** A file that does not say which way it lies would have its left and right guessed: no lobes are named for it. */
+  const oriented = !volume?.notices.includes("no_orientation");
   function find() {
-    if (!volume) return;
+    if (!volume || !oriented) return;
     search.current?.abort();
     const controller = (search.current = new AbortController());
     const job = jobs.current;
@@ -225,7 +227,7 @@ export default function CtPage({ t, lang, onViewing, onNeedGpu }: Props) {
   };
   const ai = state.phase === "ready" ? state.ai : null;
   const running = ai?.phase === "busy" && ai.progress.stage === "run";
-  const settling = state.phase === "ready" && state.settling;
+  const settling = state.phase === "ready" ? state.settling : 0;
   useEffect(() => {
     if (!settling) return;
     const timer = setTimeout(() => dispatch({ type: "settled", job: jobs.current }), 2500);
@@ -272,7 +274,7 @@ export default function CtPage({ t, lang, onViewing, onNeedGpu }: Props) {
               </div>
             </div>
           )}
-          {(running || settling) && (
+          {(running || settling > 0) && (
             <div className="ct-center">
               <b>{t(running ? "lobes.cover" : "lobes.reopen")}</b>
               {running && <p>{t("lobes.cover_note")}</p>}
@@ -310,7 +312,7 @@ export default function CtPage({ t, lang, onViewing, onNeedGpu }: Props) {
         {state.phase === "ready" && controls ? (
           <>
           {state.volume.kind === "ct" && (
-            <LobesPanel t={t} ai={state.ai} parts={state.parts} phone={phone} supported={canFind} onFind={find} onCancel={stopSearch} onParts={(parts) => dispatch({ type: "parts", parts })} />
+            <LobesPanel t={t} ai={state.ai} parts={state.parts} phone={phone} supported={canFind} oriented={oriented} onFind={find} onCancel={stopSearch} onParts={(parts) => dispatch({ type: "parts", parts })} />
           )}
           <CtControls
             lobes={state.ai.phase === "done"}

@@ -24,7 +24,8 @@ On a computer, one button on a CT finds the five lung lobes and the trachea and 
 a switch for each. It is the only AI of the section and runs only when asked:
 
 - TotalSegmentator v2, 3 mm (Apache-2.0), 33.5 MB, downloaded on the first use; it runs in the browser on WebGPU with
-  16-bit floats and JSPI (Chromium). Elsewhere, and on phones and tablets, the button is not offered.
+  16-bit floats and JSPI (Chromium). Elsewhere the button is off and says why; phones and tablets get one line of text.
+  A file that does not say which way it lies gets no lobes, as left and right would be a guess.
 - The viewer is closed while it runs, to make room in memory, and drawn again when it ends.
 - It can be wrong, above all in diseased lungs; a mask is not a finding. Measured by us on four CTs of the
   TotalSegmentator dataset only (see [docs/benchmarks.md](docs/benchmarks.md)); not an outside evaluation.

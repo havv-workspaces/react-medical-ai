@@ -14,12 +14,14 @@ interface Props {
   phone: boolean;
   /** False where the browser cannot run it. */
   supported: boolean;
+  /** False where the file does not say which way it lies: left and right would be a guess. */
+  oriented: boolean;
   onFind(): void;
   onCancel(): void;
   onParts(parts: boolean[]): void;
 }
 
-export function LobesPanel({ t, ai, parts, phone, supported, onFind, onCancel, onParts }: Props) {
+export function LobesPanel({ t, ai, parts, phone, supported, oriented, onFind, onCancel, onParts }: Props) {
   const percent = ai.phase === "busy" ? Math.floor(ai.progress.fraction * 100) : 0;
   const warn = (text: string) => (
     <p className="ct-warn">
@@ -27,10 +29,11 @@ export function LobesPanel({ t, ai, parts, phone, supported, onFind, onCancel, o
       <span>{text}</span>
     </p>
   );
-  const failure = (code: LobesError) => (code === "lobes_too_big" ? "lobes.too_big" : code === "lobes_unsupported" ? "lobes.unsupported" : code.startsWith("model_") ? "lobes.download_failed" : "lobes.failed");
+  const failure = (code: LobesError) => (code === "lobes_too_big" ? "lobes.too_big" : code === "lobes_unsupported" ? "lobes.unsupported" : code.startsWith("model_") ? "lobes.download_failed" : code === "lobes_unavailable" ? "lobes.unavailable" : "lobes.failed");
   /** What a screen reader hears, from one region that is always there: every tenth of the progress, and the end. */
   const news = () => {
     if (phone || !supported) return "";
+    if (!oriented) return t("lobes.no_orientation");
     if (ai.phase === "busy") return t(`lobes.${ai.progress.stage}`, { percent: Math.floor(percent / 10) * 10 });
     if (ai.phase === "done") return t("lobes.found");
     if (ai.phase === "nolungs") return t("lobes.nolungs");
@@ -38,6 +41,7 @@ export function LobesPanel({ t, ai, parts, phone, supported, onFind, onCancel, o
   };
   const body = () => {
     if (phone) return <p className="ct-note">{t("lobes.phone")}</p>;
+    if (!oriented) return warn(t("lobes.no_orientation"));
     if (!supported)
       return (
         <>

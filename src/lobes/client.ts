@@ -35,11 +35,14 @@ export function findLobes(planes: ArrayBuffer, { on, beforeRun, signal, spawn = 
     const cancel = () => end(() => reject(aborted()));
     const failed = (code: string) => end(() => reject(new Error(code)));
     const send = (message: WorkerRequest, transfer: Transferable[] = []) => worker.postMessage(message, transfer);
+    /** A worker that never spoke could not be loaded: a new deploy, or no network. */
+    let spoke = false;
     try {
       worker = spawn();
       signal.addEventListener("abort", cancel);
       worker.onmessage = ({ data }: MessageEvent<WorkerResponse>) => {
         if (ended) return;
+        spoke = true;
         if (data.type === "progress") on(data.progress);
         else if (data.type === "done") end(() => resolve(data.labels));
         else if (data.type === "error") failed(data.code);
@@ -49,7 +52,7 @@ export function findLobes(planes: ArrayBuffer, { on, beforeRun, signal, spawn = 
             () => failed("lobes_failed"),
           );
       };
-      worker.onerror = () => failed("lobes_failed");
+      worker.onerror = () => failed(spoke ? "lobes_failed" : "lobes_unavailable");
       // a copy: the page keeps its planes for drawing again
       const copy = planes.slice(0);
       send({ type: "load", planes: copy }, [copy]);
