@@ -37,36 +37,49 @@ export function codeOf(e: unknown): LobesError {
   return e instanceof RangeError || /out of memory|allocation failed|failed to allocate|bad_alloc|\bOOM\b/i.test(message) ? "lobes_memory" : "lobes_failed";
 }
 
-interface HandlerDeps {
-  post(message: WorkerResponse): void;
-  load(planes: ArrayBuffer): Promise<void>;
+/** What differs between the two searches; the defaults are the lobes'. */
+interface HandlerDeps<Result, Input, Reply> {
+  post(message: Reply): void;
+  load(input: Input): Promise<void>;
   /** `onWaiting`: the card is not free yet. */
   withLock(run: () => Promise<void>, onWaiting: () => void): Promise<void>;
-  run(): Promise<LobesResult>;
+  run(): Promise<Result>;
+  /** What `load` gets of the page's request. */
+  input?(request: { type: "load" }): Input;
+  done?(result: Result): Reply;
+  failed?(e: unknown): Reply;
 }
 
 /**
  * The worker's side of the handshake. The GPU lock is taken before "loaded": the page gives up its viewer on that word,
  * and must not do so while another tab still holds the card.
  */
-export function createHandler({ post, load, withLock, run }: HandlerDeps) {
+export function createHandler<Result = LobesResult, Input = ArrayBuffer, Reply = WorkerResponse>({
+  post,
+  load,
+  withLock,
+  run,
+  input = (request) => (request as unknown as { planes: Input }).planes,
+  done = (labels) => ({ type: "done", labels }) as Reply,
+  failed = (e) => ({ type: "error", code: codeOf(e) }) as Reply,
+}: HandlerDeps<Result, Input, Reply>) {
   let go: () => void = () => undefined;
-  const serve = async (planes: ArrayBuffer) => {
-    await load(planes);
+  const serve = async (request: { type: "load" }) => {
+    await load(input(request));
     // the lock helper calls at once even when the card is free: only a wait that lasts is worth saying
     let waiting: ReturnType<typeof setTimeout> | undefined;
     await withLock(async () => {
       clearTimeout(waiting);
       waiting = 0 as never; // granted: a later call says nothing
       const started = new Promise<void>((resolve) => (go = resolve));
-      post({ type: "loaded" });
+      post({ type: "loaded" } as Reply);
       await started;
-      post({ type: "progress", progress: { stage: "run", fraction: 0 } });
-      post({ type: "done", labels: await run() });
-    }, () => (waiting ??= setTimeout(() => post({ type: "progress", progress: { stage: "wait", fraction: 0 } }), 500)));
+      post({ type: "progress", progress: { stage: "run", fraction: 0 } } as Reply);
+      post(done(await run()));
+    }, () => (waiting ??= setTimeout(() => post({ type: "progress", progress: { stage: "wait", fraction: 0 } } as Reply), 500)));
   };
-  return (request: WorkerRequest) => {
+  return (request: { type: "load" } | { type: "go" } | WorkerRequest) => {
     if (request.type === "go") return go();
-    serve(request.planes).catch((e: unknown) => post({ type: "error", code: codeOf(e) }));
+    serve(request).catch((e: unknown) => post(failed(e)));
   };
 }

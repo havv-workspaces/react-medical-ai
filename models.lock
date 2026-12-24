@@ -17,6 +17,14 @@
       "sha256": "04689eb47ed717b84925d06d879c01dc4c87fb990f4de762b0be1a9869c1a0b8",
       "bytes": 33524527,
       "license": { "spdx": "Apache-2.0", "source": "https://github.com/wasserth/TotalSegmentator", "file": "licenses/lobes-totalseg-v2.LICENSE" }
+    },
+    {
+      "id": "airway-totalseg-117",
+      "feature": "ct-airway",
+      "url": "https://github.com/havv-workspaces/python-medical-ai/releases/download/model-airway-v1/airway-totalseg-117.onnx",
+      "sha256": "f28aad5ecd6f7889febbdc7db8cb831ae624e7f66d3516f68674b5f9691af158",
+      "bytes": 62027118,
+      "license": { "spdx": "Apache-2.0", "source": "https://github.com/wasserth/TotalSegmentator", "file": "licenses/airway-totalseg-117.LICENSE" }
     }
   ]
 }
