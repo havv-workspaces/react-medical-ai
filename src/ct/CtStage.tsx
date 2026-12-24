@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { Translate } from "../i18n";
+import type { AirwayResult } from "../airway/types";
 import type { Labels } from "../lobes/grid";
 import "./ct.css";
 import { createScene, type Camera, type Scene } from "./scene";
@@ -19,7 +20,10 @@ interface Props {
   /** The lobes to draw, and which of them. */
   labels: Labels | null;
   parts: boolean[];
+  /** The airway tree, while its switch is on. */
+  airway: NonNullable<AirwayResult> | null;
   onLabelsFailed(): void;
+  onAirwayFailed(): void;
   onSlices(s: Slices): void;
   /** The 3D picture was turned by dragging it. */
   onTurn(degrees: number): void;
@@ -31,11 +35,11 @@ interface Props {
 const cameras = new WeakMap<Volume, Camera>();
 
 /** The picture. It is hidden from assistive technology: the controls beside it reach everything it does. */
-export function CtStage({ t, volume, view, win, look, turn, cut, slices, labels, parts, onLabelsFailed, onSlices, onTurn, onLost }: Props) {
+export function CtStage({ t, volume, view, win, look, turn, cut, slices, labels, parts, airway, onLabelsFailed, onAirwayFailed, onSlices, onTurn, onLost }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const [scene, setScene] = useState<Scene | null>(null);
-  const out = useRef({ onSlices, onTurn, onLost, onLabelsFailed });
-  out.current = { onSlices, onTurn, onLost, onLabelsFailed };
+  const out = useRef({ onSlices, onTurn, onLost, onLabelsFailed, onAirwayFailed });
+  out.current = { onSlices, onTurn, onLost, onLabelsFailed, onAirwayFailed };
   /** What a new scene starts with, so that it never shows the defaults first. */
   const start = useRef({ view, win, look, turn, cut, slices });
   start.current = { view, win, look, turn, cut, slices };
@@ -87,6 +91,9 @@ export function CtStage({ t, volume, view, win, look, turn, cut, slices, labels,
   useEffect(() => {
     scene?.setLabels(labels).catch(() => out.current.onLabelsFailed());
   }, [scene, labels]);
+  useEffect(() => {
+    scene?.setAirway(airway).catch(() => out.current.onAirwayFailed());
+  }, [scene, airway]);
   useEffect(() => {
     if (slices) for (const p of PLANES) scene?.setSlice(p, slices[p].slice);
   }, [scene, slices]);

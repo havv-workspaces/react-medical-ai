@@ -1,6 +1,7 @@
 // The only file that knows NiiVue. Two canvases: one for the planes, one for 3D with the smaller copy, so that
 // the look of the 3D view (a clear chest wall) does not change the greys of the planes.
 import { DRAG_MODE, Niivue, NVImage, SLICE_TYPE } from "@niivue/niivue";
+import type { AirwayResult } from "../airway/types";
 import type { Labels } from "../lobes/grid";
 import type { Volume } from "./types";
 import { PARTS, PLANES, layoutFor, lookMap, partsMap, rangeOf, toFraction, toSlice, zoomStep, type Look, type Plane, type Slices, type View, type Win } from "./view";
@@ -26,6 +27,8 @@ export interface Scene {
   /** Draws the lobes on the planes and makes them available as the 3D look "lobes"; null takes them away. */
   setLabels(labels: Labels | null): Promise<void>;
   setParts(on: readonly boolean[]): void;
+  /** Draws the airway tree over the lobes, on the planes and in 3D; null takes it away. */
+  setAirway(airway: NonNullable<AirwayResult> | null): Promise<void>;
   dispose(): void;
 }
 
@@ -115,6 +118,11 @@ export async function createScene(host: HTMLElement, on: { slices(s: Slices): vo
   /** The 3D view's two possible volumes: the body, and the lobes on their own small grid. */
   let body: NVImage | null = null;
   let lobes: NVImage | null = null;
+  /** What is in the drawing layer: the lobes, and the airway over them. */
+  let labelled: Uint8Array | null = null;
+  /** The airway tree: its voxels on the planes and its 3D volume, which holds the lobes too. */
+  let tree: { planes: Uint8Array; solid: NVImage } | null = null;
+  let askedTree = 0;
   /** Counts what was asked of the labels, so that a slow earlier answer cannot undo a later one. */
   let asked = 0;
 
@@ -166,14 +174,15 @@ export async function createScene(host: HTMLElement, on: { slices(s: Slices): vo
 
   const paintLook = () => {
     if (!body || !volume) return;
-    const wanted = look === "lobes" && lobes ? lobes : body;
+    const wanted = look === "lobes" && lobes ? (tree?.solid ?? lobes) : body;
+    const parted = wanted !== body;
     // coloured before it is added: the label volume is then built once, and never in greys
-    if (wanted === lobes) wanted.setColormapLabel(partsMap(parts));
+    if (parted) wanted.setColormapLabel(partsMap(parts, !!tree));
     if (solid.volumes[0] !== wanted) {
       if (solid.volumes[0]) solid.removeVolume(solid.volumes[0]);
       solid.addVolume(wanted);
-    } else if (wanted === lobes) solid.updateGLVolume();
-    if (wanted === lobes) return;
+    } else if (parted) solid.updateGLVolume();
+    if (parted) return;
     const name = look === "lobes" ? "lung" : look;
     const { min, max, ...map } = lookMap(name, volume.range);
     solid.addColormap(name, { ...map, min, max });
@@ -184,10 +193,17 @@ export async function createScene(host: HTMLElement, on: { slices(s: Slices): vo
   /** The drawing's colour table, written in place: `setDrawColormap` would build the CT's textures again. */
   const paintParts = () => {
     if (!planes.drawBitmap) return;
-    const map = partsMap(parts);
+    const map = partsMap(parts, !!tree);
     map.I.forEach((i) => planes.drawLut.lut.set([map.R[i]!, map.G[i]!, map.B[i]!, map.A[i]!], 4 * i));
     planes.refreshColormaps();
     planes.drawScene();
+  };
+  const fillDrawing = () => {
+    if (!planes.drawBitmap || !labelled) return;
+    planes.drawBitmap.set(labelled);
+    if (tree) for (let p = 0; p < tree.planes.length; p++) if (tree.planes[p]) planes.drawBitmap[p] = 7;
+    paintParts();
+    planes.refreshDrawing(true);
   };
   const paintTurn = () => {
     if (solid.volumes.length) solid.setRenderAzimuthElevation((180 + turn) % 360, tilt);
@@ -213,6 +229,9 @@ export async function createScene(host: HTMLElement, on: { slices(s: Slices): vo
       }
       body = solid.volumes[0]!;
       lobes = null;
+      labelled = null;
+      tree = null;
+      askedTree++;
       if (planes.drawBitmap) planes.closeDrawing();
       solid.setClipPlaneColor([0, 0, 0, 0]);
       solid.setScale(1);
@@ -269,6 +288,7 @@ export async function createScene(host: HTMLElement, on: { slices(s: Slices): vo
       if (!planes.volumes.length) return;
       if (!labels) {
         lobes = null;
+        labelled = null;
         if (planes.drawBitmap) planes.closeDrawing();
         paintLook();
         return;
@@ -280,11 +300,10 @@ export async function createScene(host: HTMLElement, on: { slices(s: Slices): vo
       const small = await NVImage.loadFromUrl({ url: "lobes.nii", buffer: labels.solid.slice(0) });
       if (mine !== asked) return; // taken away, replaced or disposed of meanwhile
       lobes = small;
+      labelled = labels.planes;
       planes.createEmptyDrawing();
-      planes.drawBitmap!.set(labels.planes);
-      paintParts();
       planes.setDrawOpacity(0.45);
-      planes.refreshDrawing(true);
+      fillDrawing();
       paintLook();
     },
     setParts(on) {
@@ -293,8 +312,27 @@ export async function createScene(host: HTMLElement, on: { slices(s: Slices): vo
       paintParts();
       if (look === "lobes" && lobes) paintLook();
     },
+    async setAirway(airway) {
+      const mine = ++askedTree;
+      if (!airway) {
+        if (!tree) return;
+        tree = null;
+      } else {
+        if (!planes.volumes.length) return;
+        const n = counts();
+        const [z, y, x] = airway.full;
+        if (x !== n.sagittal || y !== n.coronal || z !== n.axial || airway.planes.length !== x * y * z) throw new Error("airway_failed");
+        const volume3d = await NVImage.loadFromUrl({ url: "airway.nii", buffer: airway.solid.slice(0) });
+        if (mine !== askedTree) return; // taken away, replaced or disposed of meanwhile
+        tree = { planes: airway.planes, solid: volume3d };
+      }
+      // the lobes may not be up yet: they fill the drawing with the tree in it when they are
+      fillDrawing();
+      paintLook();
+    },
     dispose() {
       asked++;
+      askedTree++;
       if (import.meta.env.MODE === "e2e") delete (window as { __ct?: unknown }).__ct;
       dispose();
     },
@@ -334,6 +372,7 @@ export async function createScene(host: HTMLElement, on: { slices(s: Slices): vo
       scene: (): Scene => scene,
       size: (): number[] => Object.values(counts()),
       drawn: (): boolean => !!planes.drawBitmap,
+      painted: (label: number): number => planes.drawBitmap?.reduce((n, v) => n + (v === label ? 1 : 0), 0) ?? 0,
       lose() {
         planes.gl.getExtension("WEBGL_lose_context")?.loseContext();
       },

@@ -102,11 +102,17 @@ describe("the wheel over the 3D view", () => {
 
 describe("partsMap", () => {
   it("colours the six parts, leaves everything else clear, and hides what is off", () => {
-    const map = partsMap([true, false, true, true, true, true]);
-    expect([map.R, map.G, map.B, map.A, map.I].map((c) => c.length)).toEqual([7, 7, 7, 7, 7]);
-    expect(map.I).toEqual([0, 1, 2, 3, 4, 5, 6]);
-    expect(map.A).toEqual([0, 255, 0, 255, 255, 255, 255]);
+    const map = partsMap([true, false, true, true, true, true], false);
+    expect([map.R, map.G, map.B, map.A, map.I].map((c) => c.length)).toEqual([8, 8, 8, 8, 8]);
+    expect(map.I).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+    expect(map.A).toEqual([0, 255, 0, 255, 255, 255, 255, 0]);
     expect([map.R[1], map.G[1], map.B[1]]).toEqual(PARTS[0]!.rgb);
     expect(PARTS.map((p) => p.id)).toEqual(["lul", "lll", "rul", "rml", "rll", "trachea"]);
+  });
+
+  it("draws the tree in white as label 7 only while there is one to show", () => {
+    const map = partsMap([false, false, false, false, false, true], true);
+    expect(map.A).toEqual([0, 0, 0, 0, 0, 0, 255, 255]);
+    expect([map.R[7], map.G[7], map.B[7]]).toEqual([242, 242, 242]);
   });
 });

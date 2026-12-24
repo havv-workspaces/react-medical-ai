@@ -358,6 +358,8 @@ export default function CtPage({ t, lang, onViewing, onNeedGpu, onGpuFree }: Pro
             <CtStage
               labels={state.ai.phase === "done" ? state.ai.labels : null}
               parts={state.parts}
+              airway={state.tree.phase === "done" && state.tree.shown ? state.tree.result : null}
+              onAirwayFailed={() => dispatch({ type: "tree", job: state.job, tree: { phase: "failed", code: "airway_failed" } })}
               onLabelsFailed={() => dispatch({ type: "ai", job: state.job, ai: { phase: "failed", code: "lobes_failed" } })}
               t={t}
               volume={state.volume}
