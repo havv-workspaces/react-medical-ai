@@ -9,6 +9,14 @@
       "sha256": "226cd98910eb6247b6de7772931aba17be6c0160ad8c2a9fcf3bd522cc8d2a74",
       "bytes": 14207497,
       "license": { "spdx": "Apache-2.0", "source": "https://huggingface.co/torchxrayvision/densenet121-res224-all", "file": "licenses/cxr-densenet121.LICENSE" }
+    },
+    {
+      "id": "lobes-totalseg-v2",
+      "feature": "ct-lobes",
+      "url": "https://github.com/havv-workspaces/python-medical-ai/releases/download/model-lobes-v1/lobes-totalseg-v2.onnx",
+      "sha256": "04689eb47ed717b84925d06d879c01dc4c87fb990f4de762b0be1a9869c1a0b8",
+      "bytes": 33524527,
+      "license": { "spdx": "Apache-2.0", "source": "https://github.com/wasserth/TotalSegmentator", "file": "licenses/lobes-totalseg-v2.LICENSE" }
     }
   ]
 }

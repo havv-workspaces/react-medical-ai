@@ -4,6 +4,7 @@ import { Button } from "@workspaces/shared";
 import { ImageUp, Monitor, RotateCcw, TriangleAlert } from "lucide-react";
 import { useEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from "react";
 import type { Lang, Translate } from "../i18n";
+import { findLobes } from "../lobes/client";
 import "./ct.css";
 import { CtControls } from "./CtControls";
 import { CtEmpty, Samples } from "./CtEmpty";
@@ -155,6 +156,12 @@ export default function CtPage({ t, lang, onViewing }: Props) {
   }, [phone]);
 
   const volume = state.phase === "ready" ? state.volume : null;
+  // the e2e build only: lets a test run the lobe model on the planes on screen
+  useEffect(() => {
+    if (import.meta.env.MODE !== "e2e" || !volume) return;
+    (window as { __lobes?: unknown }).__lobes = { find: findLobes, planes: volume.planes };
+    return () => void delete (window as { __lobes?: unknown }).__lobes;
+  }, [volume]);
   useEffect(() => {
     onViewing(volume !== null);
     return () => onViewing(false);
