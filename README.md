@@ -21,7 +21,8 @@ The "CT, MRI" section shows three planes and a 3D view (drag to turn it, wheel o
 Nothing is interpreted.
 
 On a computer, one button on a CT finds the five lung lobes and the trachea and draws them on the planes and in 3D, with
-a switch for each. It is the only AI of the section and runs only when asked:
+a switch for each. A second button, offered after it, draws the airway tree. These are the only AI of the section, and
+each runs only when asked:
 
 - TotalSegmentator v2, 3 mm (Apache-2.0), 33.5 MB, downloaded on the first use; it runs in the browser on WebGPU with
   16-bit floats and JSPI (Chromium). Elsewhere the button is off and says why; phones and tablets get one line of text.
@@ -29,7 +30,16 @@ a switch for each. It is the only AI of the section and runs only when asked:
 - The viewer is closed while it runs, to make room in memory, and drawn again when it ends.
 - It can be wrong, above all in diseased lungs; a mask is not a finding. Measured by us on four CTs of the
   TotalSegmentator dataset only (see [docs/benchmarks.md](docs/benchmarks.md)); not an outside evaluation.
-- It does not draw the airway tree.
+
+The airway tree:
+
+- TotalSegmentator v2.5 `lung_vessels` (Apache-2.0), 62 MB, downloaded on the first use; same browser requirements. It
+  searches the box around the lobes, takes about a minute and closes the viewer while it runs.
+- It needs more memory than the lobes (up to 3.1 GB in our runs, under a 4 GB cap). A computer short of it gets a
+  message and keeps the images and the lobes.
+- Pieces under 50 mm3 are dropped as noise. Small branches can be missing or added, and slices over 2.5 mm lose many
+  branches (the page says so). Measured on four AeroPath CTs only (see [docs/benchmarks.md](docs/benchmarks.md)).
+
 
 - Opens: a DICOM folder, a ZIP of one, or a NIfTI file (`.nii`, `.nii.gz`). CT and MRI only; several series are
   offered to choose from, by kind and size (no tag text is shown).

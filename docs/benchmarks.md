@@ -85,3 +85,23 @@ Code fetched only when the button is pressed: the lobe worker (11 kB), the ONNX 
 The whole browser test of the CT section does not fit under 3 GB in one browser: run it as
 `--grep lobes` and `--grep-invert lobes`.
 
+## Airway tree (2026-12-25)
+
+Same machine (RTX 5060), Microsoft Edge with a window, the e2e build, one scan at a time under a 4 GB memory cap: the
+lobes found, the viewer closed, then the airway search. **Not measured on a laptop, on integrated graphics or without
+`shader-f16`.** Test data: AeroPath (Støverud et al., CC BY 4.0), four cases; whether it is in the model's training data
+is not known. "Branches found": pieces of the label's centre line between forks with 80% inside the answer.
+
+| AeroPath case | Scan | Branches found | Dice | Search time | Peak of the whole run |
+|---|---|---|---|---|---|
+| 1 | 512x512x767, reduced by the viewer | 175 of 217 | 0.73 | 57 s | 2.57 GB |
+| 6 | 487x441x575 | 77 of 81 | 0.83 | 41 s | 2.86 GB |
+| 10 | 512x512x241 | 151 of 154 | 0.79 | 68 s | 3.11 GB |
+| 20 | 512x512x286 | 101 of 103 | 0.84 | 50 s | 2.93 GB |
+
+- Thick slices, case 20 with slices averaged: 100 of 103 branches at 2 mm, 85 at 3 mm; at 5 mm (measured outside the app,
+  same model and patch) 50.
+- About half of the drawn centre line lies beyond the label's tips. These may be real branches that the label stops short
+  of, or false ones; this data cannot tell.
+- The labels stop at another depth than the model in places, and in case 1 an enlarged trachea is partly missed by the
+  model (the lobe model's trachea is drawn there too).
