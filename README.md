@@ -57,6 +57,7 @@ wasm-pack build crates/film-wasm --target web --release
 uv run python -m cxr.export
 uv run python -m cxr.golden
 uv run python -m lobes.export   # the lung lobe model; downloads 135 MB of weights once
+uv run python -m airway.export  # the airway model; downloads 230 MB of weights once
 # the two sample CTs; where their source files come from: the Python repo's README
 cd .. && uv run python samples/make.py <samples folder> out/samples
 # here (SKIP_MODELS=1 builds without the model and the sample CTs)
