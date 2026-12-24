@@ -276,8 +276,8 @@ export default function CtPage({ t, lang, onViewing, onNeedGpu, onGpuFree }: Pro
     on({ stage: "download", fraction: 0 });
     const ended = (next: Tree) => {
       if (controller.signal.aborted) return;
-      // Cancel goes away with the run: a keyboard on it stays in the viewer
-      if (document.activeElement?.closest(".ct-ai")) stage.current?.focus({ preventScroll: true });
+      // Cancel goes away with the run: a keyboard on it stays in the viewer. The lobe switches stay, and so does it there
+      if (document.activeElement?.closest(".ct-tree")) stage.current?.focus({ preventScroll: true });
       say(next);
     };
     findAirway(state.volume.planes, state.ai.labels.solid, {

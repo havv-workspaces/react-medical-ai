@@ -97,7 +97,7 @@ export function AirwayPanel({ t, tree, lobes, phone, thick, onFind, onCancel, on
     }
   };
   return (
-    <div className="ct-group ct-ai">
+    <div className="ct-group ct-ai ct-tree">
       <h3>{t("airway.title")}</h3>
       {body()}
       <p className="sr-only" role="status">

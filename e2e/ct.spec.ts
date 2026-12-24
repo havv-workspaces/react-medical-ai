@@ -633,7 +633,11 @@ test.describe("the airway tree", () => {
     await expect(page.getByText("Đang dựng cây phế quản…")).toBeVisible({ timeout: 90_000 });
     // the button that was pressed is gone: the keyboard stays in the viewer
     expect(await page.evaluate(() => document.activeElement === document.body)).toBe(false);
+    // a keyboard that moved on to a lobe switch meanwhile is left where it is
+    const trachea = page.locator(".ct-part").nth(5);
+    await trachea.focus();
     await expect(tree(page)).toHaveAttribute("aria-pressed", "true", { timeout: 240_000 });
+    await expect(trachea).toBeFocused();
     // the five lobes go off, the trachea stays
     await expect(page.locator(".ct-part[aria-pressed=true]")).toHaveCount(2);
     await expect(page.getByRole("button", { name: "Thuỳ", exact: true })).toHaveAttribute("aria-pressed", "true");
