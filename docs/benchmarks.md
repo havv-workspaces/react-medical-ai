@@ -29,3 +29,27 @@ One X-ray from the local set; small sample, measured with Playwright, so read th
 |---|---|---|
 | WASM | 0.0043 | 0.01 |
 | WebGPU FP16 | 0.0068 | 0.02 |
+
+## CT and MRI viewer (2026-12-24)
+
+Same machine, Microsoft Edge with a window, `pnpm build` + `pnpm preview`, one scan at a time under a 3 GB memory cap.
+**Chưa đo trên laptop và điện thoại** (not measured on a laptop or a phone yet).
+
+| Scan | Size | To the first picture | Peak memory of the run | Reduced |
+|---|---|---|---|---|
+| Sample s1100 | 231x231x286 | 4.0 s | 1.57 GB | no |
+| Sample LIDC | 256x256x133 | 3.5 s | 1.01 GB | no |
+| LIDC-IDRI-0001, DICOM folder | 512x512x133 | 4.5 s | 1.84 GB | no |
+| Colorectal CT, ZIP | 512x512x87 | 4.0 s | 1.70 GB | no |
+| AeroPath, NIfTI | 512x512x241 | 5.0 s | 2.45 GB | no |
+| UPENN-GBM MRI, folder | 192x256x160 | 3.4 s | 0.88 GB | no |
+| 600 slices, folder | 512x512x600 | 7.8 s | 2.67 GB | to 512x512x300 |
+| 1,000 slices, folder | 512x512x1000 | 10.7 s | 2.59 GB | to 256x512x500 |
+
+The peak is the committed memory of the whole job (browser processes and the script that drives them). Three scans
+opened in a row and five trips to the X-ray section and back: private memory of the browser stayed within 190 MB of
+its level after the first scan. A phone or a laptop with shared graphics memory has far less room than this.
+
+Code of the section, fetched when it is first opened (bytes, gzip -9): page with NiiVue 906,939 (333,333), worker
+137,134 (59,621), dcm2niix worker 56,860 (19,262) and wasm 932,305 (345,221); zstd, blosc and lz4 only if a file
+needs them.

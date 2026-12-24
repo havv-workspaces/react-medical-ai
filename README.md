@@ -15,6 +15,22 @@ a frontal chest film, upright and not mirrored, and only then scores it. The fil
 **For research and learning only. Not a substitute for a doctor.** The model does not detect tuberculosis and has not
 been evaluated by us on an outside test set. A score is not the probability of disease.
 
+## CT and MRI
+
+The "CT, MRI" section shows three planes and a 3D view. No AI, and nothing is interpreted.
+
+- Opens: a DICOM folder, a ZIP of one, or a NIfTI file (`.nii`, `.nii.gz`). CT and MRI only; several series are
+  offered to choose from, by kind and size (no tag text is shown).
+- Limits: 8 to 1,000 slices, 600 MB of voxels per series, 5,000 files, 1 GB per ZIP. Planes are reduced to at most
+  512x512x300 voxels and the 3D copy to 256^3, with a notice. The patient's right is on the left of the picture.
+- A touch device (phone, tablet) opens the two sample CTs only, never the visitor's files.
+- For CT the 3D copy hides what is outside the body (the scanner table); the planes are never changed.
+- Files and tags stay on the device. NiiVue, dcm2niix and zip.js are fetched when the section is first opened;
+  licences in `public/licenses/ct-viewer.txt`. `scripts/niivue-no-gradient.mjs` keeps NiiVue from building
+  gradient textures it never samples (without it a 512x512x133 CT ran past 3 GB and lost WebGL).
+- Sample CTs: built by the Python repo (`samples/make.py`), pinned in `samples.lock`, credits in `licenses/`.
+  Synthetic test scans: `e2e/ct/make.py` (command in its header).
+
 ## Run
 
 Needs Node 22.18+, pnpm, and next to this repo: `rust/apps/medical-ai`, `python/apps/medical-ai`, `react/shared`.
