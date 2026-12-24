@@ -64,6 +64,17 @@ describe("toModelGrid", () => {
     expect(hu(a!, 19, 0, 0)).toBeCloseTo(40, 1);
   });
 
+  it("orders the axes of a tilted scan as NiiVue does, or the drawing layer would be scrambled", () => {
+    // -34 degrees about each axis: NiiVue takes the axes column by column and keeps them as stored
+    const [c, n] = [Math.cos((-34 * Math.PI) / 180), Math.sin((-34 * Math.PI) / 180)];
+    const tilted = [
+      [3 * c * c, 3 * (c * n * n - n * c), 3 * (c * n * c + n * n), 0],
+      [3 * n * c, 3 * (n * n * n + c * c), 3 * (n * n * c - c * n), 0],
+      [-3 * n, 3 * c * n, 3 * c * c, 0],
+    ];
+    expect(toModelGrid(nii([10, 20, 30], tilted, () => 0)).full).toEqual([30, 20, 10]);
+  });
+
   it("clips and pads", () => {
     const g = toModelGrid(nii([10, 10, 10], scale(3), (i) => (i === 0 ? -3000 : i === 1 ? 3000 : 0)));
     expect(g.shape).toEqual(PATCH);
@@ -80,6 +91,7 @@ describe("toModelGrid", () => {
   });
 
   it("refuses a file that ends early, or with sizes that are no sizes", () => {
+    expect(() => toModelGrid(new ArrayBuffer(100))).toThrow("lobes_failed");
     expect(() => toModelGrid(nii([8, 8, 8], scale(3), () => 0, { data: false }))).toThrow("lobes_failed");
     expect(() => toModelGrid(nii([8, 8, 8], scale(0), () => 0))).toThrow("lobes_failed");
     expect(() => toModelGrid(nii([8, 8, 8], scale(Number.NaN), () => 0))).toThrow("lobes_failed");
@@ -145,5 +157,13 @@ describe("tiles, weights and argmax", () => {
     expect(acc[3 * n + centre]).toBeCloseTo(2, 5);
     expect(acc[3 * n]).toBeCloseTo(2e-8, 12);
     expect(argmax7(acc)[centre]).toBe(3);
+  });
+
+  it("fails on a model answer that is not a number, rather than finding no lung", () => {
+    for (const channel of [0, 3]) {
+      const acc = new Float32Array(7 * 4);
+      acc[channel * 4 + 1] = Number.NaN;
+      expect(() => argmax7(acc)).toThrow("lobes_failed");
+    }
   });
 });

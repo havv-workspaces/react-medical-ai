@@ -32,13 +32,21 @@ const fail = (code: "lobes_too_big" | "lobes_failed"): never => {
   throw new Error(code);
 };
 
-/** Which voxel axis runs along each world axis: the strongest directions first, each axis used once. */
+/**
+ * Which voxel axis runs along each world axis, chosen exactly as NiiVue 0.69 `calculateRAS` does: the drawing layer is
+ * filled in NiiVue's order, so another choice on a tilted scan would scramble the labels. Voxel axis i takes the world
+ * axis it runs most along, j the better of the two left, k the last.
+ */
 function axesOf(affine: number[][]): [number, number, number] {
-  const norm = [0, 1, 2].map((c) => Math.hypot(...affine.map((r) => r[c]!)));
-  const pairs = [0, 1, 2].flatMap((w) => [0, 1, 2].map((v) => ({ w, v, size: Math.abs(affine[w]![v]!) / norm[v]! })));
-  const out: (number | undefined)[] = [undefined, undefined, undefined];
-  for (const { w, v } of pairs.sort((a, b) => b.size - a.size)) if (out[w] === undefined && !out.includes(v)) out[w] = v;
-  return out as [number, number, number];
+  const size = (world: number, voxel: number) => Math.abs(affine[world]![voxel]!);
+  let x = size(1, 0) > size(0, 0) ? 1 : 0;
+  if (size(2, 0) > size(0, 0) && size(2, 0) > size(1, 0)) x = 2;
+  const [p, q] = [0, 1, 2].filter((w) => w !== x) as [number, number];
+  const y = size(p, 1) > size(q, 1) ? p : q;
+  const out: [number, number, number] = [2, 2, 2];
+  out[x] = 0;
+  out[y] = 1;
+  return out;
 }
 
 /** For each output position along one axis: the two voxels around it and the weight of the second. */
@@ -51,6 +59,7 @@ function taps(old: number, next: number) {
 }
 
 export function toModelGrid(planes: ArrayBuffer): Grid {
+  if (planes.byteLength < DATA_AT) fail("lobes_failed");
   const v = new DataView(planes);
   const dims = [0, 1, 2].map((i) => v.getInt16(42 + 2 * i, true)) as Dims;
   const count = dims[0] * dims[1] * dims[2];
@@ -199,11 +208,15 @@ export function argmax7(acc: Float32Array): Uint8Array {
   const n = acc.length / CLASSES;
   const out = new Uint8Array(n);
   const best = acc.slice(0, n);
+  // NaN loses every comparison: unseen, a broken answer would read as "no lung here"
+  for (let p = 0; p < n; p++) if (Number.isNaN(best[p])) fail("lobes_failed");
   for (let c = 1; c < CLASSES; c++)
-    for (let p = 0, at = c * n; p < n; p++, at++)
-      if (acc[at]! > best[p]!) {
-        best[p] = acc[at]!;
+    for (let p = 0, at = c * n; p < n; p++, at++) {
+      const value = acc[at]!;
+      if (value > best[p]!) {
+        best[p] = value;
         out[p] = c;
-      }
+      } else if (Number.isNaN(value)) fail("lobes_failed");
+    }
   return out;
 }
