@@ -24,6 +24,8 @@ export interface Grid {
 export interface Labels {
   /** One byte per voxel of the planes, in their RAS order: what NiiVue's drawing layer takes. */
   planes: Uint8Array;
+  /** The size `planes` was made for, z, y, x. */
+  full: Dims;
   /** A uint8 NIfTI on the 3 mm grid, for the 3D view. */
   solid: ArrayBuffer;
 }
@@ -169,7 +171,7 @@ export function toLabels(labels: Uint8Array, { shape, lo, rs, full, affine }: Gr
       const row = (zs[z]! * rs[1] + ys[y]!) * rs[2];
       for (let x = 0; x < full[2]; x++) planes[to++] = small[row + xs[x]!]!;
     }
-  return { planes, solid: toFile((data) => data.set(small), rs, affine), lungMl: (lung * voxelMm3) / 1000 };
+  return { planes, full, solid: toFile((data) => data.set(small), rs, affine), lungMl: (lung * voxelMm3) / 1000 };
 }
 
 export function tiles(n: number, patch: number): number[] {

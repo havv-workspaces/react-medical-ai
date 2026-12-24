@@ -26,7 +26,7 @@ function start(beforeRun: () => Promise<void> = async () => undefined) {
   const result = findLobes(planes, { on: (p) => seen.push(p), beforeRun, signal: abort.signal, spawn: () => worker as unknown as Worker });
   return { worker, abort, seen, planes, result };
 }
-const done = { planes: new Uint8Array(1), solid: new ArrayBuffer(1) };
+const done = { planes: new Uint8Array(1), full: [1, 1, 1] as [number, number, number], solid: new ArrayBuffer(1) };
 
 describe("findLobes", () => {
   it("sends a copy, waits for the page before the run, and ends the worker", async () => {

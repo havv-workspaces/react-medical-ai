@@ -112,6 +112,7 @@ describe("toLabels", () => {
       const out = toLabels(mark(g), g);
       // `planes` is in the RAS order of the planes, x fastest
       expect(out.planes.length).toBe(20 * 24 * 28);
+      expect(out.full).toEqual([28, 24, 20]);
       expect(out.planes[2 + 20 * (20 + 24 * 23)]).toBe(3);
       expect(out.planes[17 + 20 * (20 + 24 * 23)]).toBe(0);
       expect(out.planes.reduce((n, v) => n + (v === 3 ? 1 : 0), 0)).toBe(3 * 4 * 4);

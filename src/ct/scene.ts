@@ -106,6 +106,8 @@ export async function createScene(host: HTMLElement, on: { slices(s: Slices): vo
   /** The 3D view's two possible volumes: the body, and the lobes on their own small grid. */
   let body: NVImage | null = null;
   let lobes: NVImage | null = null;
+  /** Counts what was asked of the labels, so that a slow earlier answer cannot undo a later one. */
+  let asked = 0;
 
   const counts = (): Record<Plane, number> => {
     const d = planes.volumes[0]!.dimsRAS!;
@@ -151,15 +153,13 @@ export async function createScene(host: HTMLElement, on: { slices(s: Slices): vo
   const paintLook = () => {
     if (!body || !volume) return;
     const wanted = look === "lobes" && lobes ? lobes : body;
+    // coloured before it is added: the label volume is then built once, and never in greys
+    if (wanted === lobes) wanted.setColormapLabel(partsMap(parts));
     if (solid.volumes[0] !== wanted) {
       if (solid.volumes[0]) solid.removeVolume(solid.volumes[0]);
       solid.addVolume(wanted);
-    }
-    if (wanted === lobes) {
-      wanted.setColormapLabel(partsMap(parts));
-      solid.updateGLVolume();
-      return;
-    }
+    } else if (wanted === lobes) solid.updateGLVolume();
+    if (wanted === lobes) return;
     const name = look === "lobes" ? "lung" : look;
     const { min, max, ...map } = lookMap(name, volume.range);
     solid.addColormap(name, { ...map, min, max });
@@ -167,10 +167,11 @@ export async function createScene(host: HTMLElement, on: { slices(s: Slices): vo
     wanted.cal_max = max;
     solid.setColormap(wanted.id, name);
   };
-  /** Only the colour table of the drawing changes: the volumes are not built again. */
+  /** The drawing's colour table, written in place: `setDrawColormap` would build the CT's textures again. */
   const paintParts = () => {
     if (!planes.drawBitmap) return;
-    parts.forEach((on, i) => (planes.drawLut.lut[4 * (i + 1) + 3] = on ? 255 : 0));
+    const map = partsMap(parts);
+    map.I.forEach((i) => planes.drawLut.lut.set([map.R[i]!, map.G[i]!, map.B[i]!, map.A[i]!], 4 * i));
     planes.refreshColormaps();
     planes.drawScene();
   };
@@ -189,6 +190,7 @@ export async function createScene(host: HTMLElement, on: { slices(s: Slices): vo
 
   const scene: Scene = {
     async show(next) {
+      asked++;
       volume = next;
       for (const [nv, buffer] of [[planes, next.planes], [solid, next.solid]] as const) {
         for (const old of [...nv.volumes]) nv.removeVolume(old);
@@ -241,6 +243,7 @@ export async function createScene(host: HTMLElement, on: { slices(s: Slices): vo
       paintCut();
     },
     async setLabels(labels) {
+      const mine = ++asked;
       if (!planes.volumes.length) return;
       if (!labels) {
         lobes = null;
@@ -249,23 +252,27 @@ export async function createScene(host: HTMLElement, on: { slices(s: Slices): vo
         return;
       }
       const n = counts();
-      // the drawing layer is filled voxel by voxel: another size would put every label in the wrong place
-      if (labels.planes.length !== n.sagittal * n.coronal * n.axial) throw new Error("lobes_failed");
-      lobes = await NVImage.loadFromUrl({ url: "lobes.nii", buffer: labels.solid.slice(0) });
+      // the drawing layer is filled voxel by voxel: another shape would put every label in the wrong place
+      const [z, y, x] = labels.full;
+      if (x !== n.sagittal || y !== n.coronal || z !== n.axial || labels.planes.length !== x * y * z) throw new Error("lobes_failed");
+      const small = await NVImage.loadFromUrl({ url: "lobes.nii", buffer: labels.solid.slice(0) });
+      if (mine !== asked) return; // taken away, replaced or disposed of meanwhile
+      lobes = small;
       planes.createEmptyDrawing();
       planes.drawBitmap!.set(labels.planes);
-      // NiiVue takes a colour table as readily as the name of one
-      planes.setDrawColormap(partsMap(parts) as unknown as string);
+      paintParts();
       planes.setDrawOpacity(0.45);
       planes.refreshDrawing(true);
       paintLook();
     },
     setParts(on) {
-      parts = on;
+      if (on.every((v, i) => v === parts[i])) return;
+      parts = [...on];
       paintParts();
       if (look === "lobes" && lobes) paintLook();
     },
     dispose() {
+      asked++;
       if (import.meta.env.MODE === "e2e") delete (window as { __ct?: unknown }).__ct;
       dispose();
     },
@@ -303,6 +310,7 @@ export async function createScene(host: HTMLElement, on: { slices(s: Slices): vo
       scale: (): number => solid.scene.volScaleMultiplier,
       scene: (): Scene => scene,
       size: (): number[] => Object.values(counts()),
+      drawn: (): boolean => !!planes.drawBitmap,
       lose() {
         planes.gl.getExtension("WEBGL_lose_context")?.loseContext();
       },

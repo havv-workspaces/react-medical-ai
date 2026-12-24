@@ -9,6 +9,8 @@ import { choose, chooseDicom, dicom, drop, scan, synthetic } from "./fixtures";
 test.use({ launchOptions: { args: ["--enable-gpu", "--use-angle=d3d11"] } });
 
 type Hooks = { valueAt(mm: number[]): number; brightest(): [number, number] | null; scale(): number; lose(): void };
+type LabelScene = { setLabels(labels: { planes: Uint8Array; full: number[]; solid: ArrayBuffer } | null): Promise<void>; setParts(on: boolean[]): void };
+type LabelHooks = { scene(): LabelScene; size(): number[]; drawn(): boolean };
 const RIGHT = [64, 64, 36]; // the block: the patient's right, front, top
 const LEFT = [-64, 64, 36];
 
@@ -115,6 +117,55 @@ test.describe("on a computer", () => {
     await openFile(page, "chest.nii.gz");
     await shown(page);
     await expect.poll(scale).toBe(1);
+  });
+
+  test("labels that were taken away, or belong to another shape, are never drawn", async ({ page }) => {
+    await openFile(page, "chest.zip");
+    await shown(page);
+    const result = await page.evaluate(async () => {
+      const hooks = (window as unknown as { __ct: LabelHooks }).__ct;
+      const [x, y, z] = hooks.size() as [number, number, number];
+      // an 8 x 8 x 8 label file, as the worker would make it
+      const solid = new ArrayBuffer(352 + 512);
+      const v = new DataView(solid);
+      v.setInt32(0, 348, true);
+      [3, 8, 8, 8, 1, 1, 1, 1].forEach((n, i) => v.setInt16(40 + 2 * i, n, true));
+      v.setInt16(70, 2, true);
+      v.setInt16(72, 8, true);
+      [1, 3, 3, 3].forEach((n, i) => v.setFloat32(76 + 4 * i, n, true));
+      v.setFloat32(108, 352, true);
+      v.setInt16(254, 1, true);
+      [3, 0, 0, 0, 0, 3, 0, 0, 0, 0, 3, 0].forEach((n, i) => v.setFloat32(280 + 4 * i, n, true));
+      v.setUint32(344, 0x00312b6e, true);
+      const planes = new Uint8Array(x * y * z).fill(1);
+      const scene = hooks.scene();
+      // taken away while the label volume was still loading
+      const first = scene.setLabels({ planes, full: [z, y, x], solid });
+      const second = scene.setLabels(null);
+      await Promise.all([first, second]);
+      const afterRemoval = hooks.drawn();
+      // the same number of voxels, another shape
+      const wrong = await scene.setLabels({ planes, full: [y, z, x], solid }).then(() => "drawn", (e: Error) => e.message);
+      await scene.setLabels({ planes, full: [z, y, x], solid });
+      return { afterRemoval, wrong, right: hooks.drawn() };
+    });
+    expect(result).toEqual({ afterRemoval: false, wrong: "lobes_failed", right: true });
+    // every voxel is label 1: the planes turn its blue, and lose it when that part is switched off
+    const blue = async () => {
+      const png = await page.locator(".ct-view canvas").screenshot();
+      return page.evaluate(async (data) => {
+        const image = await createImageBitmap(new Blob([new Uint8Array(data)], { type: "image/png" }));
+        const g = new OffscreenCanvas(image.width, image.height).getContext("2d")!;
+        g.drawImage(image, 0, 0);
+        const p = g.getImageData(0, 0, image.width, image.height).data;
+        let n = 0;
+        for (let i = 0; i < p.length; i += 4) if (p[i + 2]! > p[i]! + 40) n++;
+        return n;
+      }, [...png]);
+    };
+    await expect.poll(blue).toBeGreaterThan(1000);
+    await page.evaluate(() => (window as unknown as { __ct: LabelHooks }).__ct.scene().setParts([false, true, true, true, true, true]));
+    await expect.poll(blue).toBeLessThan(100);
   });
 
   test("so are a DICOM folder and a NIfTI file", async ({ page }) => {
