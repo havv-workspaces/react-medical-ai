@@ -74,7 +74,7 @@ export function AirwayPanel({ t, tree, lobes, phone, thick, onFind, onCancel, on
           <>
             <div className="ct-parts">
               <button type="button" className="ct-part" aria-pressed={tree.shown} onClick={() => onShown(!tree.shown)}>
-                <span className="ct-swatch ct-swatch--pale" aria-hidden="true" style={{ "--c": `rgb(${AIRWAY_RGB.join(",")})` } as React.CSSProperties} />
+                <span className="ct-swatch" aria-hidden="true" style={{ "--c": `rgb(${AIRWAY_RGB.join(",")})` } as React.CSSProperties} />
                 {t("airway.title")}
               </button>
             </div>

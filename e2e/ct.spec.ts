@@ -603,3 +603,77 @@ test.describe("finding the lobes", () => {
     await expect(page.getByText("Thuỳ phổi và khí quản")).toHaveCount(0);
   });
 });
+
+test.describe("the airway tree", () => {
+  test.use({ serviceWorkers: "block" });
+  test.beforeEach(async ({ page }, info) => {
+    test.skip(info.project.name.includes("mobile"));
+    await page.addInitScript(() => addEventListener("securitypolicyviolation", (e: SecurityPolicyViolationEvent) => console.error(`CSP ${e.violatedDirective} ${e.blockedURI}`)));
+  });
+  const draw = (page: Page) => page.getByRole("button", { name: "Dựng cây phế quản" });
+  const tree = (page: Page) => page.getByRole("button", { name: "Cây phế quản", exact: true });
+  const painted = (page: Page, label: number) => page.evaluate((label) => (window as unknown as { __ct?: { painted(label: number): number } }).__ct?.painted(label) ?? -1, label);
+  const lobesFound = async (page: Page) => {
+    await page.goto("/#ct");
+    await page.getByRole("button", { name: "Ngực, lát 1,5 mm" }).click();
+    await expect(slider(page, "Ngang: lát")).toBeVisible();
+    await expect(draw(page)).toHaveCount(0);
+    await page.getByRole("button", { name: "Tìm thuỳ phổi và khí quản" }).click();
+    await expect(page.locator(".ct-part")).toHaveCount(6, { timeout: 90_000 });
+    await expect(draw(page)).toBeVisible();
+  };
+
+  test("a sample CT: the tree is drawn over the lobes, hidden, and brought back by a redraw", async ({ page, context, baseURL }) => {
+    test.setTimeout(400_000);
+    const errors = watch(page);
+    const outside: string[] = [];
+    context.on("request", (r) => !r.url().startsWith(baseURL!) && !r.url().startsWith("blob:") && outside.push(r.url()));
+    await lobesFound(page);
+    await draw(page).click();
+    await expect(page.getByText("Đang dựng cây phế quản…")).toBeVisible({ timeout: 90_000 });
+    // the button that was pressed is gone: the keyboard stays in the viewer
+    expect(await page.evaluate(() => document.activeElement === document.body)).toBe(false);
+    await expect(tree(page)).toHaveAttribute("aria-pressed", "true", { timeout: 240_000 });
+    // the five lobes go off, the trachea stays
+    await expect(page.locator(".ct-part[aria-pressed=true]")).toHaveCount(2);
+    await expect(page.getByRole("button", { name: "Thuỳ", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await expect.poll(() => painted(page, 7)).toBeGreaterThan(1000);
+    const lobes = await painted(page, 1);
+    // hidden: the lobes under it are whole again
+    await tree(page).click();
+    await expect.poll(() => painted(page, 7)).toBe(0);
+    expect(await painted(page, 1)).toBeGreaterThanOrEqual(lobes);
+    await tree(page).click();
+    await expect.poll(() => painted(page, 7)).toBeGreaterThan(1000);
+    await page.evaluate(() => (window as unknown as { __ct: Hooks }).__ct.lose());
+    await page.getByRole("button", { name: "Vẽ lại" }).click();
+    await expect.poll(() => painted(page, 7)).toBeGreaterThan(1000);
+    // the next scan starts without it
+    await openFile(page, "chest.zip");
+    await shown(page);
+    await expect(tree(page)).toHaveCount(0);
+    await expect(draw(page)).toHaveCount(0);
+    expect(errors).toEqual([]);
+    expect(outside).toEqual([]);
+  });
+
+  test("cancel while the model downloads: nothing of it appears", async ({ page }) => {
+    test.setTimeout(200_000);
+    let held: (() => void)[] = [];
+    await page.route("**/models/airway-totalseg-117/p/**", async (route) => {
+      await new Promise<void>((r) => held.push(r));
+      await route.continue().catch(() => undefined);
+    });
+    await lobesFound(page);
+    await draw(page).click();
+    await expect(page.getByText(/Đang tải mô hình/).first()).toBeVisible();
+    await page.getByRole("button", { name: "Huỷ" }).click();
+    held.forEach((r) => r());
+    held = [];
+    await expect(draw(page)).toBeVisible();
+    await page.waitForTimeout(3000);
+    await expect(draw(page)).toBeVisible();
+    await expect(tree(page)).toHaveCount(0);
+    await expect(host(page)).toBeVisible();
+  });
+});

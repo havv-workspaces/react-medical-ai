@@ -110,9 +110,12 @@ describe("partsMap", () => {
     expect(PARTS.map((p) => p.id)).toEqual(["lul", "lll", "rul", "rml", "rll", "trachea"]);
   });
 
-  it("draws the tree in white as label 7 only while there is one to show", () => {
+  it("draws the tree as label 7, in a colour no other part has, only while there is one to show", () => {
     const map = partsMap([false, false, false, false, false, true], true);
     expect(map.A).toEqual([0, 0, 0, 0, 0, 0, 255, 255]);
-    expect([map.R[7], map.G[7], map.B[7]]).toEqual([242, 242, 242]);
+    expect([map.R[7], map.G[7], map.B[7]]).toEqual([217, 70, 239]);
+    // what is off, and the background, carry the tree's colour: the 3D view blends a thin branch with its neighbours
+    for (const i of [0, 1, 2, 3, 4, 5]) expect([map.R[i], map.G[i], map.B[i]]).toEqual([217, 70, 239]);
+    expect([map.R[6], map.G[6], map.B[6]]).toEqual(PARTS[5]!.rgb);
   });
 });
