@@ -1,7 +1,7 @@
 // The CT and MRI section. Its own chunk: an X-ray visit never fetches it, the viewer or the converter.
 import { filesFromDataTransfer } from "@niivue/dcm2niix";
 import { Button } from "@workspaces/shared";
-import { Monitor, RotateCcw, TriangleAlert } from "lucide-react";
+import { ImageUp, Monitor, RotateCcw, TriangleAlert } from "lucide-react";
 import { useEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from "react";
 import type { Lang, Translate } from "../i18n";
 import "./ct.css";
@@ -49,8 +49,14 @@ export default function CtPage({ t, lang, onViewing }: Props) {
   const again = useRef<() => void>(() => undefined);
   const stage = useRef<HTMLDivElement>(null);
   const [dragging, setDragging] = useState(false);
-  // leaving the section ends the work in hand
-  useEffect(() => () => loader.cancel(), [loader]);
+  // leaving the section ends the work in hand, a folder still being walked included
+  useEffect(
+    () => () => {
+      jobs.current++;
+      loader.cancel();
+    },
+    [loader],
+  );
 
   function begin(first: Step["step"], repeat: () => void, work: (limits: Limits, on: (s: Step) => void) => Promise<Result>) {
     again.current = repeat;
@@ -86,8 +92,23 @@ export default function CtPage({ t, lang, onViewing }: Props) {
     stage.current?.focus({ preventScroll: true });
   };
 
-  const open = useRef(openFiles);
-  open.current = openFiles;
+  /** A dropped folder takes a while to walk: it is a job from the drop on, so that a later choice wins. */
+  function openDropped(items: DataTransferItemList, plain: File[]) {
+    loader.cancel();
+    const job = ++jobs.current;
+    dispatch({ type: "start", job, step: "list" });
+    filesFromDataTransfer(items).then(
+      (walked) => {
+        if (job !== jobs.current) return;
+        const list = walked.length ? walked : plain;
+        if (list.length) openFiles(list);
+        else dispatch({ type: "failed", job, code: "ct_no_images" });
+      },
+      () => job === jobs.current && dispatch({ type: "failed", job, code: "ct_corrupt" }),
+    );
+  }
+  const dropped = useRef(openDropped);
+  dropped.current = openDropped;
   // a drop anywhere on the page, folders included
   useEffect(() => {
     let depth = 0;
@@ -109,11 +130,7 @@ export default function CtPage({ t, lang, onViewing }: Props) {
       setDragging(false);
       if (phone) return;
       // both must be read now, while the event is being handled
-      const plain = Array.from(e.dataTransfer!.files);
-      void filesFromDataTransfer(e.dataTransfer!.items).then((walked) => {
-        const list = walked.length ? walked : plain;
-        if (list.length) open.current(list);
-      });
+      dropped.current(e.dataTransfer!.items, Array.from(e.dataTransfer!.files));
     };
     window.addEventListener("dragenter", enter);
     window.addEventListener("dragover", over);
@@ -133,7 +150,9 @@ export default function CtPage({ t, lang, onViewing }: Props) {
     return () => onViewing(false);
   }, [volume, onViewing]);
   useEffect(() => {
-    if (volume) stage.current?.querySelector<HTMLElement>(".ct-host")?.focus({ preventScroll: true });
+    // only for someone still at the viewer: not while they type to Mun
+    const at = document.activeElement;
+    if (volume && (!at || at === document.body || stage.current?.contains(at))) stage.current?.querySelector<HTMLElement>(".ct-host")?.focus({ preventScroll: true });
   }, [volume]);
 
   const progress = (step: Step) => t(`ct.step.${step.step}`) + (step.fraction === undefined ? "" : ` ${Math.floor(step.fraction * 100)}%`);
@@ -169,6 +188,10 @@ export default function CtPage({ t, lang, onViewing }: Props) {
                 <Button variant="primary" onClick={() => dispatch({ type: "redraw" })}>
                   <RotateCcw size={18} aria-hidden="true" /> {t("ct.redraw")}
                 </Button>
+                {/* a scan too big for the graphics memory is lost again at every redraw */}
+                <Button onClick={reset}>
+                  <ImageUp size={18} aria-hidden="true" /> {t("ct.another")}
+                </Button>
               </div>
             </div>
           )}
@@ -187,7 +210,7 @@ export default function CtPage({ t, lang, onViewing }: Props) {
               onLost={() => dispatch({ type: "lost" })}
             />
           )}
-          {dragging && <div className="dragmsg">{t("drop.active")}</div>}
+          {dragging && <div className="dragmsg">{t("ct.drop_active")}</div>}
         </div>
         <p className="sr-only" role="status">
           {state.phase === "loading" && spoken(state.step)}

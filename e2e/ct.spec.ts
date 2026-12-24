@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { BlobReader, BlobWriter, ZipReader, configure } from "@zip.js/zip.js";
 import { expect, test, type Page } from "@playwright/test";
-import { choose, drop, scan, synthetic } from "./fixtures";
+import { choose, chooseDicom, dicom, drop, scan, synthetic } from "./fixtures";
 
 // the 3D view needs a real GPU path, not the software one
 test.use({ launchOptions: { args: ["--enable-gpu", "--use-angle=d3d11"] } });
@@ -151,7 +151,7 @@ test.describe("on a computer", () => {
     await expect(bubble).not.toHaveAttribute("data-off");
     await page.getByRole("button", { name: "Ngực, có nốt phổi" }).click();
     await shown(page, "133");
-    await expect(bubble).toHaveAttribute("data-off", "true", { timeout: 800 });
+    await expect(bubble).toHaveCount(0);
     await expect(page.getByRole("link", { name: "CC BY 3.0" })).toHaveAttribute("href", "https://doi.org/10.7937/K9/TCIA.2015.LO9QL9SX");
   });
 });
@@ -240,5 +240,104 @@ test.describe("on a phone", () => {
     expect(urls.join("\n")).toContain("/models/ct-s1100-2mm/");
     expect(urls.join("\n")).not.toContain("/models/ct-s1100/");
     expect(urls.join("\n")).toContain("/models/ct-lidc-0001/");
+  });
+});
+
+/** A dropped "folder" whose one entry takes its time, or cannot be read. */
+async function slowDrop(page: Page, outcome: "slow" | "unreadable") {
+  await page.evaluate((outcome) => {
+    DataTransferItem.prototype.webkitGetAsEntry = () =>
+      ({ isFile: true, isDirectory: false, name: "a.dcm", file: (ok: (f: File) => void, no: (e: Error) => void) => (outcome === "slow" ? setTimeout(() => ok(new File(["x"], "a.dcm")), 1500) : no(new Error("unreadable"))) }) as unknown as FileSystemEntry;
+  }, outcome);
+  await drop(page, "a.dcm", Buffer.from("x"));
+}
+
+test.describe("what a review found", () => {
+  test.beforeEach(async ({ page }, info) => {
+    test.skip(info.project.name.includes("mobile"));
+    await page.goto("/#ct");
+    await expect(page.getByText("Thả thư mục DICOM")).toBeVisible();
+  });
+
+  test("a folder still being read does not replace what was chosen after it", async ({ page }) => {
+    await slowDrop(page, "slow");
+    await expect(page.getByRole("button", { name: "Huỷ" })).toBeVisible();
+    await page.getByRole("button", { name: "Huỷ" }).click();
+    await page.getByRole("button", { name: "Ngực, có nốt phổi" }).click();
+    await shown(page, "133");
+    await page.waitForTimeout(2000);
+    await shown(page, "133");
+    await expect(page.getByRole("alert")).toHaveCount(0);
+  });
+
+  test("a folder that cannot be read is said to be broken", async ({ page }) => {
+    await slowDrop(page, "unreadable");
+    await expect(page.getByRole("alert")).toContainText("tệp bị hỏng hoặc thiếu dữ liệu");
+  });
+
+  test("a lost picture offers another scan too", async ({ page }) => {
+    await openFile(page, "chest.zip");
+    await shown(page);
+    await page.evaluate(() => (window as unknown as { __ct: Hooks }).__ct.lose());
+    await page.getByRole("button", { name: "Mở ảnh khác" }).click();
+    await expect(page.getByText("Thả thư mục DICOM")).toBeVisible();
+  });
+
+  test("a scan that arrives does not take the typing away, and Mun does not ask for one over it", async ({ page, context }) => {
+    await context.route("**/models/ct-s1100/**", async (route) => {
+      await new Promise((r) => setTimeout(r, 1000));
+      await route.continue().catch(() => undefined);
+    });
+    await page.getByRole("button", { name: "Ngực, lát 1,5 mm" }).click();
+    await page.getByRole("button", { name: "Hỏi Mun" }).click();
+    const question = page.locator(".mun-panel textarea");
+    await question.focus();
+    await shown(page, "286");
+    await expect(question).toBeFocused();
+    await expect(page.locator(".mun-home .mun-bubble")).toHaveCount(0);
+  });
+
+  test("double-click goes back to the chosen brightness", async ({ page }) => {
+    await openFile(page, "chest.zip");
+    await shown(page);
+    await page.getByRole("button", { name: "Mô mềm" }).click();
+    const level = slider(page, "Mức sáng");
+    await level.fill("200");
+    await level.dblclick({ position: { x: 5, y: 5 } });
+    await expect(level).toHaveValue("40");
+  });
+
+  test("a file held over the page is to be opened, not analysed", async ({ page }) => {
+    const data = await page.evaluateHandle(() => {
+      const t = new DataTransfer();
+      t.items.add(new File(["x"], "a.zip"));
+      return t;
+    });
+    await page.dispatchEvent("body", "dragenter", { dataTransfer: data });
+    await expect(page.locator(".dragmsg").filter({ visible: true })).toHaveText("Thả ra để mở");
+  });
+});
+
+test.describe("on the way in", () => {
+  test.use({ serviceWorkers: "block" });
+  test.beforeEach(({}, info) => test.skip(info.project.name.includes("mobile")));
+
+  test("the section says it is opening while its code downloads", async ({ page }) => {
+    await page.route("**/assets/CtPage*", async (route) => {
+      await new Promise((r) => setTimeout(r, 1500));
+      await route.continue();
+    });
+    await page.goto("/#ct");
+    await expect(page.getByRole("status").filter({ hasText: "Đang mở khung xem" })).toHaveCount(1);
+    await expect(page.getByText("Thả thư mục DICOM")).toBeVisible();
+  });
+
+  test("from a refused X-ray file the keyboard goes along", async ({ page }) => {
+    await page.goto("/");
+    await chooseDicom(page, "slice.dcm", dicom("ct"));
+    const open = page.getByRole("button", { name: "Mở phần CT, MRI" });
+    await open.focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("button", { name: "CT, MRI", exact: true })).toBeFocused();
   });
 });

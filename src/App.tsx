@@ -164,8 +164,15 @@ export default function App() {
         {mode === "ct" &&
           (ct.Page ? (
             <ct.Page t={t} lang={lang} onViewing={setViewing} />
+          ) : !ct.failed ? (
+            <div className="bench">
+              <div className="stage">
+                <p className="note" role="status">
+                  {t("ct.loading")}
+                </p>
+              </div>
+            </div>
           ) : (
-            ct.failed && (
               <div className="bench">
                 <div className="stage">
                   <div className="fail">
@@ -182,7 +189,6 @@ export default function App() {
                   </div>
                 </div>
               </div>
-            )
           ))}
         {/* kept while the other section is shown, so that a result is still there on coming back */}
         <div className="bench" hidden={mode === "ct"}>
@@ -203,7 +209,17 @@ export default function App() {
                     <Button variant={retryable(state.code) ? undefined : "primary"} onClick={pick}>
                       <ImageUp size={18} aria-hidden="true" /> {t("drop.another")}
                     </Button>
-                    {isScan(state.code, chosen) && <Button onClick={() => setMode("ct")}>{t("ct.open_ct")}</Button>}
+                    {isScan(state.code, chosen) && (
+                      <Button
+                        onClick={() => {
+                          // this button is about to be hidden with its section: the keyboard goes to the switch
+                          document.querySelector<HTMLElement>(".mode button:last-child")?.focus();
+                          setMode("ct");
+                        }}
+                      >
+                        {t("ct.open_ct")}
+                      </Button>
+                    )}
                   </div>
                 </div>
               ) : state.phase !== "idle" ? (
@@ -244,7 +260,7 @@ export default function App() {
         <Suspense fallback={null}>
           {mode === "ct" ? (
             // Mun treats a scan on screen like a film being checked: no floating line over it
-            <ChatPanel t={t} lang={lang} phase={viewing ? "confirm" : "idle"} findingId={undefined} ct />
+            <ChatPanel t={t} lang={lang} phase={viewing ? "confirm" : "idle"} findingId={undefined} ct={viewing ? "viewing" : "waiting"} />
           ) : (
             <ChatPanel t={t} lang={lang} phase={state.phase} errorCode={state.phase === "error" ? state.code : undefined} findingId={result?.scores[state.selected]?.id} />
           )}

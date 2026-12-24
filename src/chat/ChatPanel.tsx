@@ -6,7 +6,7 @@ import suggestions from "../../vendor/rust-medical-ai/contracts/suggestions.json
 import topics from "../../vendor/rust-medical-ai/contracts/topics.json";
 import type { CxrErrorCode } from "../cxr/types";
 import { findingName, type Lang, type Translate } from "../i18n";
-import { Mun, MunBubble } from "../mun/Mun";
+import { Mun, MunBubble, type CtPhase } from "../mun/Mun";
 import { MunFigure } from "../mun/MunFigure";
 import { useMun } from "../mun/useMun";
 import type { State } from "../state";
@@ -25,7 +25,7 @@ interface Props {
   /** The finding selected in the results, if any: it picks the suggested questions. */
   findingId: string | undefined;
   /** The CT and MRI section is shown. */
-  ct?: boolean;
+  ct?: CtPhase;
   /** Tests pass their own. */
   chat?: Chat;
 }

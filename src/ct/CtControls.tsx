@@ -57,12 +57,12 @@ export function CtControls({ t, lang, volume, controls, narrow, sample, onChange
           <Segmented
             items={items(Object.keys(WINDOWS) as (keyof typeof WINDOWS)[], (v) => t(`ct.window.${v}`))}
             value={controls.preset as keyof typeof WINDOWS}
-            onChange={(v) => onChange({ preset: v, win: WINDOWS[v] })}
+            onChange={(v) => onChange({ preset: v, win: WINDOWS[v], home: WINDOWS[v] })}
             label={t("ct.window")}
           />
         )}
-        <Slider label={t("ct.level")} value={win.level} {...levels} defaultValue={ct ? WINDOWS.lung.level : level} format={number} onChange={(v) => onChange({ preset: "custom", win: { ...win, level: v } })} />
-        <Slider label={t("ct.width")} value={win.width} {...widths} defaultValue={ct ? WINDOWS.lung.width : width} format={number} onChange={(v) => onChange({ preset: "custom", win: { ...win, width: v } })} />
+        <Slider label={t("ct.level")} value={win.level} {...levels} defaultValue={controls.home.level} format={number} onChange={(v) => onChange({ preset: "custom", win: { ...win, level: v } })} />
+        <Slider label={t("ct.width")} value={win.width} {...widths} defaultValue={controls.home.width} format={number} onChange={(v) => onChange({ preset: "custom", win: { ...win, width: v } })} />
       </div>
       <div className="ct-group">
         <h3>{t("ct.look")}</h3>

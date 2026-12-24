@@ -4,9 +4,10 @@ import { MunFigure } from "./MunFigure";
 import type { MunView } from "./useMun";
 
 /** What Mun says. Not announced: a routine every few seconds would keep interrupting a screen reader. */
-export function MunBubble({ t, view, name, ct }: { t: Translate; view: MunView; name?: string; ct?: boolean }) {
+export function MunBubble({ t, view, name, ct }: { t: Translate; view: MunView; name?: string; ct?: CtPhase }) {
   const { state } = view;
-  if (state === "walk") return null;
+  // over a scan there is nothing for him to suggest
+  if (state === "walk" || (ct === "viewing" && state === "wait")) return null;
   return (
     <p className="mun-bubble" aria-hidden="true" data-off={!view.bubble || undefined}>
       {t(state === "oops" && view.modelFailed ? "mun.stuck" : state === "wait" && ct ? "mun.wait_ct" : `mun.${state}`, { name: name?.toLowerCase() ?? "" })}
@@ -14,13 +15,15 @@ export function MunBubble({ t, view, name, ct }: { t: Translate; view: MunView; 
   );
 }
 
+export type CtPhase = "waiting" | "viewing";
+
 interface Props {
   t: Translate;
   view: MunView;
   /** The selected finding, for the line that offers to talk about it. */
   name?: string;
-  /** The CT and MRI section is shown. */
-  ct?: boolean;
+  /** The CT and MRI section is shown: waiting for a scan, or with one on screen. */
+  ct?: CtPhase;
   open: boolean;
   phone: boolean;
   buttonRef: Ref<HTMLButtonElement>;

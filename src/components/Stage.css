@@ -18,6 +18,11 @@
   overflow: hidden;
 }
 
+/* a note in the dark stage keeps its colour in both themes */
+.stage > .note {
+  color: var(--stage-muted);
+}
+
 .stage :focus-visible {
   outline-color: var(--stage-focus);
   outline-offset: -6px;

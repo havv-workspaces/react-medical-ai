@@ -8,6 +8,8 @@ export interface Controls {
   /** "custom": the level or width slider was moved, or the values have no fixed scale (MRI). */
   preset: keyof typeof WINDOWS | "custom";
   win: Win;
+  /** Where a double click on level or width goes back to: the preset last chosen. */
+  home: Win;
   look: Look;
   turn: number;
   cut: number;
@@ -18,7 +20,8 @@ export interface Controls {
 /** Every volume starts with controls of its own: nothing chosen for one scan carries to the next. */
 export function startControls(volume: Volume, narrow: boolean): Controls {
   const ct = volume.kind === "ct";
-  return { view: narrow ? "axial" : "all", preset: ct ? "lung" : "custom", win: ct ? WINDOWS.lung : volume.range, look: ct ? "lung" : "surface", turn: 0, cut: 0, slices: null };
+  const win = ct ? WINDOWS.lung : volume.range;
+  return { view: narrow ? "axial" : "all", preset: ct ? "lung" : "custom", win, home: win, look: ct ? "lung" : "surface", turn: 0, cut: 0, slices: null };
 }
 
 type Shown = { volume: Volume; sample?: Sample | undefined; controls: Controls };

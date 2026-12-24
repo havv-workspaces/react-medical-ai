@@ -14,7 +14,7 @@ const ready = (s: CtState) => {
 
 describe("startControls", () => {
   it("opens a CT in the lung window and look, a MRI in its own values and the surface", () => {
-    expect(startControls(volume(), false)).toEqual({ view: "all", preset: "lung", win: WINDOWS.lung, look: "lung", turn: 0, cut: 0, slices: null });
+    expect(startControls(volume(), false)).toEqual({ view: "all", preset: "lung", win: WINDOWS.lung, home: WINDOWS.lung, look: "lung", turn: 0, cut: 0, slices: null });
     expect(startControls(volume("mr"), false)).toMatchObject({ preset: "custom", win: { level: 185, width: 370 }, look: "surface" });
     expect(startControls(volume(), true).view).toBe("axial");
   });

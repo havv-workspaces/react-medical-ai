@@ -93,6 +93,8 @@ const FIXED = {
   "error.ct_reader_unavailable": ["Không tải được bộ đọc DICOM. Kiểm tra mạng rồi thử lại.", "The DICOM reader could not be downloaded. Check your connection and try again."],
   "error.ct_sample_unavailable": ["Không tải được CT mẫu. Kiểm tra mạng rồi thử lại.", "The sample could not be downloaded. Check your connection and try again."],
   "ct.stage": ["Khung xem CT, MRI", "CT and MRI viewer"],
+  "ct.drop_active": ["Thả ra để mở", "Release to open"],
+  "ct.loading": ["Đang mở khung xem…", "Opening the viewer…"],
 } as const;
 
 describe("copy", () => {
