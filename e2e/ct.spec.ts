@@ -57,6 +57,32 @@ test.describe("on a computer", () => {
     expect(errors).toEqual([]);
   });
 
+  test("the 3D view is not mirrored: the block at the patient's right is on the left of the picture", async ({ page }) => {
+    await openFile(page, "chest.zip");
+    await shown(page);
+    await page.getByRole("button", { name: "3D", exact: true }).click();
+    await page.getByRole("button", { name: "Xương" }).last().click(); // only the 1000 HU block is that dense
+    await page.waitForTimeout(500);
+    const png = await page.locator(".ct-solid canvas").screenshot();
+    // the middle of the lit pixels, read in the page from the screenshot
+    const [x, y] = await page.evaluate(async (data) => {
+      const image = await createImageBitmap(new Blob([new Uint8Array(data)], { type: "image/png" }));
+      const g = new OffscreenCanvas(image.width, image.height).getContext("2d")!;
+      g.drawImage(image, 0, 0);
+      const pixels = g.getImageData(0, 0, image.width, image.height).data;
+      let [sx, sy, n] = [0, 0, 0];
+      for (let i = 0; i < pixels.length; i += 4)
+        if (pixels[i]! > 90) {
+          sx += (i / 4) % image.width;
+          sy += Math.floor(i / 4 / image.width);
+          n++;
+        }
+      return [sx / n / image.width, sy / n / image.height];
+    }, [...png]);
+    expect(x).toBeLessThan(0.45);
+    expect(y).toBeLessThan(0.45);
+  });
+
   test("so are a DICOM folder and a NIfTI file", async ({ page }) => {
     configure({ useWebWorkers: false });
     const folder = mkdtempSync(join(tmpdir(), "ct-folder-"));
