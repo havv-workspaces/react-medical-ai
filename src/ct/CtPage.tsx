@@ -5,10 +5,15 @@ import { ImageUp, Monitor, RotateCcw, TriangleAlert } from "lucide-react";
 import { useEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from "react";
 import type { Lang, Translate } from "../i18n";
 import { findAirway } from "../airway/client";
+import { isThick } from "../airway/grid";
+import { codeOf as airwayCodeOf } from "../airway/run";
+import type { AirwayProgress } from "../airway/types";
 import { findLobes, lobesSupported } from "../lobes/client";
+import { rasView } from "../lobes/grid";
 import { codeOf } from "../lobes/run";
 import type { LobesProgress } from "../lobes/types";
 import "./ct.css";
+import { AirwayPanel } from "./AirwayPanel";
 import { CtControls } from "./CtControls";
 import { CtEmpty, Samples } from "./CtEmpty";
 import { CtFail } from "./CtFail";
@@ -18,7 +23,7 @@ import { createCtLoader } from "./load";
 import type { Sample } from "./samples";
 import { max3dTexture } from "./scene";
 import { SeriesPicker } from "./SeriesPicker";
-import { initialCt, reducer, type Ai } from "./state";
+import { initialCt, reducer, type Ai, type Tree } from "./state";
 import { CT_ERROR_CODES, PLANES_COMPUTER, SMALL, type CtErrorCode, type Limits, type SeriesChoice, type Step, type Volume } from "./types";
 
 function useMedia(query: string): boolean {
@@ -63,12 +68,19 @@ export default function CtPage({ t, lang, onViewing, onNeedGpu, onGpuFree }: Pro
   /** The lobe search in hand. */
   const search = useRef<AbortController | null>(null);
   const [canFind, setCanFind] = useState(true);
+  /** The airway search in hand. */
+  const airway = useRef<AbortController | null>(null);
+  const stopWork = () => {
+    search.current?.abort();
+    airway.current?.abort();
+  };
   useEffect(() => void lobesSupported().then(setCanFind), []);
   // leaving the section ends the work in hand, a folder still being walked included
   useEffect(
     () => () => {
       jobs.current++;
       search.current?.abort();
+      airway.current?.abort();
       loader.cancel();
     },
     [loader],
@@ -76,7 +88,7 @@ export default function CtPage({ t, lang, onViewing, onNeedGpu, onGpuFree }: Pro
 
   function begin(first: Step["step"], repeat: () => void, work: (limits: Limits, on: (s: Step) => void) => Promise<Result>) {
     again.current = repeat;
-    search.current?.abort();
+    stopWork();
     const job = ++jobs.current;
     dispatch({ type: "start", job, step: first });
     // the button that was pressed is about to be replaced: keep the keyboard in the viewer
@@ -112,7 +124,7 @@ export default function CtPage({ t, lang, onViewing, onNeedGpu, onGpuFree }: Pro
     again.current();
   };
   const reset = () => {
-    search.current?.abort();
+    stopWork();
     loader.cancel();
     dispatch({ type: "reset", job: ++jobs.current });
     stage.current?.focus({ preventScroll: true });
@@ -120,7 +132,7 @@ export default function CtPage({ t, lang, onViewing, onNeedGpu, onGpuFree }: Pro
 
   /** A dropped folder takes a while to walk: it is a job from the drop on, so that a later choice wins. */
   function openDropped(items: DataTransferItemList, plain: File[]) {
-    search.current?.abort();
+    stopWork();
     loader.cancel();
     const job = ++jobs.current;
     dispatch({ type: "start", job, step: "list" });
@@ -196,7 +208,7 @@ export default function CtPage({ t, lang, onViewing, onNeedGpu, onGpuFree }: Pro
   const oriented = !volume?.notices.includes("no_orientation");
   function find() {
     if (!volume || !oriented) return;
-    search.current?.abort();
+    stopWork();
     const controller = (search.current = new AbortController());
     const job = jobs.current;
     let shown = "";
@@ -238,12 +250,57 @@ export default function CtPage({ t, lang, onViewing, onNeedGpu, onGpuFree }: Pro
   };
   const ai = state.phase === "ready" ? state.ai : null;
   const running = ai?.phase === "busy" && ai.progress.stage === "run";
-  // the e2e build only: the airway search has no button yet, so a test calls it with what the page holds
-  useEffect(() => {
-    if (import.meta.env.MODE !== "e2e" || !volume || ai?.phase !== "done") return;
-    (window as { __airway?: unknown }).__airway = { find: findAirway, planes: volume.planes, labels: ai.labels };
-    return () => void delete (window as { __airway?: unknown }).__airway;
-  }, [volume, ai]);
+  const tree = state.phase === "ready" ? state.tree : null;
+  const drawing = tree?.phase === "busy" && tree.progress.stage === "run";
+  const thick = useMemo(() => {
+    try {
+      return !!volume && volume.kind === "ct" && isThick(rasView(volume.planes));
+    } catch {
+      return false; // the search itself will say what is wrong with the file
+    }
+  }, [volume]);
+  function findTree() {
+    if (state.phase !== "ready" || state.ai.phase !== "done") return;
+    airway.current?.abort();
+    const controller = (airway.current = new AbortController());
+    const job = jobs.current;
+    let shown = "";
+    const say = (next: Tree) => dispatch({ type: "tree", job, tree: next });
+    const on = (progress: AirwayProgress) => {
+      const key = `${progress.stage} ${Math.floor(progress.fraction * 100)}`;
+      if (key === shown || controller.signal.aborted) return;
+      shown = key;
+      say({ phase: "busy", progress });
+    };
+    keepFocus();
+    on({ stage: "download", fraction: 0 });
+    const ended = (next: Tree) => {
+      if (controller.signal.aborted) return;
+      // Cancel goes away with the run: a keyboard on it stays in the viewer
+      if (document.activeElement?.closest(".ct-ai")) stage.current?.focus({ preventScroll: true });
+      say(next);
+    };
+    findAirway(state.volume.planes, state.ai.labels.solid, {
+      on,
+      signal: controller.signal,
+      // the viewer is closed first, and its memory is back only after a moment
+      beforeRun: async () => {
+        onNeedGpu();
+        on({ stage: "run", fraction: 0 });
+        await new Promise((done) => setTimeout(done, 2500));
+      },
+    })
+      .then(
+        (result) => ended(result ? { phase: "done", result, shown: true } : { phase: "none" }),
+        (e: unknown) => ended({ phase: "failed", code: airwayCodeOf(e) }),
+      )
+      .finally(onGpuFree);
+  }
+  const stopTree = () => {
+    keepFocus();
+    airway.current?.abort();
+    dispatch({ type: "tree", job: jobs.current, tree: { phase: "off" } });
+  };
   const settling = state.phase === "ready" ? state.settling : 0;
   useEffect(() => {
     if (!settling) return;
@@ -291,13 +348,13 @@ export default function CtPage({ t, lang, onViewing, onNeedGpu, onGpuFree }: Pro
               </div>
             </div>
           )}
-          {(running || settling > 0) && (
+          {(running || drawing || settling > 0) && (
             <div className="ct-center">
-              <b>{t(running ? "lobes.cover" : "lobes.reopen")}</b>
-              {running && <p>{t("lobes.cover_note")}</p>}
+              <b>{t(running ? "lobes.cover" : drawing ? "airway.cover" : "lobes.reopen")}</b>
+              {(running || drawing) && <p>{t("lobes.cover_note")}</p>}
             </div>
           )}
-          {state.phase === "ready" && controls && !running && !settling && (
+          {state.phase === "ready" && controls && !running && !drawing && !settling && (
             <CtStage
               labels={state.ai.phase === "done" ? state.ai.labels : null}
               parts={state.parts}
@@ -329,7 +386,19 @@ export default function CtPage({ t, lang, onViewing, onNeedGpu, onGpuFree }: Pro
         {state.phase === "ready" && controls ? (
           <>
           {state.volume.kind === "ct" && (
-            <LobesPanel t={t} ai={state.ai} parts={state.parts} phone={phone} supported={canFind} oriented={oriented} onFind={find} onCancel={stopSearch} onParts={(parts) => dispatch({ type: "parts", parts })} />
+            <>
+              <LobesPanel t={t} ai={state.ai} parts={state.parts} phone={phone} supported={canFind} oriented={oriented} onFind={find} onCancel={stopSearch} onParts={(parts) => dispatch({ type: "parts", parts })} />
+              <AirwayPanel
+                t={t}
+                tree={state.tree}
+                lobes={state.ai.phase === "done"}
+                phone={phone}
+                thick={thick}
+                onFind={findTree}
+                onCancel={stopTree}
+                onShown={(shown) => state.tree.phase === "done" && dispatch({ type: "tree", job: state.job, tree: { ...state.tree, shown } })}
+              />
+            </>
           )}
           <CtControls
             lobes={state.ai.phase === "done"}

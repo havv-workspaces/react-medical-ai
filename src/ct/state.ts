@@ -1,4 +1,5 @@
 // What the CT page shows. Every piece of news names its job, so a superseded file changes nothing.
+import type { AirwayError, AirwayProgress, AirwayResult } from "../airway/types";
 import type { Labels } from "../lobes/grid";
 import type { LobesError, LobesProgress } from "../lobes/types";
 import type { Sample } from "./samples";
@@ -29,7 +30,15 @@ export function startControls(volume: Volume, narrow: boolean): Controls {
 /** The lobe search on the scan shown. */
 export type Ai = { phase: "off" } | { phase: "busy"; progress: LobesProgress } | { phase: "done"; labels: Labels } | { phase: "nolungs" } | { phase: "failed"; code: LobesError };
 
-type Shown = { volume: Volume; sample?: Sample | undefined; controls: Controls; ai: Ai; parts: boolean[];
+/** The airway search, offered once the lobes are found. `shown`: the switch. */
+export type Tree =
+  | { phase: "off" }
+  | { phase: "busy"; progress: AirwayProgress }
+  | { phase: "done"; result: NonNullable<AirwayResult>; shown: boolean }
+  | { phase: "none" }
+  | { phase: "failed"; code: AirwayError };
+
+type Shown = { volume: Volume; sample?: Sample | undefined; controls: Controls; ai: Ai; tree: Tree; parts: boolean[];
   /** Not 0: the viewer stays closed a moment. It grows with each run that ends so, which starts the wait again. */
   settling: number };
 
@@ -57,6 +66,7 @@ export type CtAction =
   | { type: "reset"; job: number }
   | { type: "set"; patch: Partial<Controls> }
   | { type: "ai"; job: number; ai: Ai }
+  | { type: "tree"; job: number; tree: Tree }
   | { type: "parts"; parts: boolean[] }
   | { type: "settled"; job: number }
   | { type: "lost" }
@@ -89,12 +99,24 @@ export function reducer(state: CtState, action: CtAction): CtState {
     const settling = ran && action.ai.phase !== "busy" && state.volume.planes.byteLength > LARGE_PLANES ? state.settling + 1 : state.settling;
     // found: the lobes are what was asked for; gone: a look that needs them cannot stay
     const next: Look = action.ai.phase === "done" ? "lobes" : look === "lobes" ? "lung" : look;
-    return { ...state, ai: action.ai, settling, controls: { ...state.controls, look: next } };
+    // the tree was drawn inside the lobes it was found with
+    const tree: Tree = action.ai.phase === "busy" ? { phase: "off" } : state.tree;
+    return { ...state, ai: action.ai, tree, settling, controls: { ...state.controls, look: next } };
+  }
+  if (action.type === "tree") {
+    if (state.phase !== "ready" && state.phase !== "lost") return state;
+    const ran = state.tree.phase === "busy" && state.tree.progress.stage === "run";
+    // the card gets its memory back a moment after the worker is gone, whatever the size of the scan
+    const settling = ran && action.tree.phase !== "busy" ? state.settling + 1 : state.settling;
+    if (action.tree.phase !== "done" || state.tree.phase === "done") return { ...state, tree: action.tree, settling };
+    // newly found: the five lobes would hide it
+    const parts = state.parts.map((on, i) => (i < 5 ? false : on));
+    return { ...state, tree: action.tree, settling, parts, controls: { ...state.controls, look: "lobes" } };
   }
   if (action.type === "step") return { job: state.job, phase: "loading", step: action.step };
   if (action.type === "choose") return { job: state.job, phase: "choose", series: action.series };
   if (action.type === "failed") return { job: state.job, phase: "error", code: action.code };
-  return { job: state.job, phase: "ready", volume: action.volume, sample: action.sample, controls: startControls(action.volume, action.narrow), ai: { phase: "off" }, parts: PARTS.map(() => true), settling: 0 };
+  return { job: state.job, phase: "ready", volume: action.volume, sample: action.sample, controls: startControls(action.volume, action.narrow), ai: { phase: "off" }, tree: { phase: "off" }, parts: PARTS.map(() => true), settling: 0 };
 }
 
 /** Trying again only helps when a download, not the scan, was the problem. */

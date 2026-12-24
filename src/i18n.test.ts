@@ -29,7 +29,7 @@ const FIXED = {
   "mode.xray": ["X-quang ngực", "Chest X-ray"],
   "mode.ct": ["CT, MRI", "CT, MRI"],
   "app.tagline_ct": ["Xem CT và MRI theo ba mặt cắt và 3D, ngay trên máy bạn", "View CT and MRI in three planes and 3D, on your own device"],
-  "ct.no_ai": ["Phần này để xem ảnh và không đưa ra nhận định. AI chỉ khoanh thuỳ phổi trên CT ngực khi bạn bấm.", "This part shows images and reads nothing into them. The only AI outlines lung lobes on a chest CT, when you ask."],
+  "ct.no_ai": ["Phần này để xem ảnh và không đưa ra nhận định. AI chỉ khoanh thuỳ phổi và dựng cây phế quản trên CT ngực khi bạn bấm.", "This part shows images and reads nothing into them. The only AI outlines lung lobes and draws the airway tree on a chest CT, when you ask."],
   "ct.drop": ["Thả thư mục DICOM, tệp ZIP hoặc NIfTI vào đây", "Drop a DICOM folder, a ZIP or a NIfTI file here"],
   "ct.hint": ["Tối đa 1.000 lát và 600 MB. Tệp không rời máy bạn.", "Up to 1,000 slices and 600 MB. Files stay on your device."],
   "ct.folder": ["Chọn thư mục", "Choose a folder"],

@@ -232,3 +232,8 @@
 .ct-part[aria-pressed="true"] .ct-swatch {
   background: var(--c);
 }
+
+/* a white swatch needs an edge of its own on a light page */
+.ct-swatch--pale {
+  box-shadow: 0 0 0 1px var(--border-strong);
+}

@@ -134,3 +134,49 @@ describe("the viewer around a lobe run", () => {
     expect(ready(reducer(answered, { type: "redraw" })).ai).toMatchObject({ phase: "done" });
   });
 });
+
+describe("the airway tree", () => {
+  const labels = { planes: new Uint8Array(1), full: [1, 1, 1] as [number, number, number], solid: new ArrayBuffer(1) };
+  const result = { planes: new Uint8Array(1), full: [1, 1, 1] as [number, number, number], solid: new ArrayBuffer(1), thick: false };
+  const found = () => run({ type: "start", job: 1, step: "prepare" }, { type: "ready", job: 1, volume: volume(), narrow: false }, { type: "ai", job: 1, ai: { phase: "done", labels } });
+  const busy = (stage: "download" | "run"): CtAction => ({ type: "tree", job: 1, tree: { phase: "busy", progress: { stage, fraction: 0.1 } } });
+  const done: CtAction = { type: "tree", job: 1, tree: { phase: "done", result, shown: true } };
+
+  it("starts off, and off again for another scan", () => {
+    expect(ready(found()).tree).toEqual({ phase: "off" });
+    const next = reducer(reducer(reducer(found(), done), { type: "start", job: 2, step: "prepare" }), { type: "ready", job: 2, volume: volume(), narrow: false });
+    expect(ready(next).tree).toEqual({ phase: "off" });
+  });
+
+  it("switches the five lobes off when it arrives, keeps the trachea, and shows the lobe look in 3D", () => {
+    const at = ready(reducer(reducer(found(), { type: "set", patch: { look: "bone" } }), done));
+    expect(at.parts).toEqual([false, false, false, false, false, true]);
+    expect(at.controls.look).toBe("lobes");
+  });
+
+  it("does not switch the lobes off again when it is only hidden or shown", () => {
+    const back = reducer(reducer(found(), done), { type: "parts", parts: [true, true, false, false, false, true] });
+    const hidden = reducer(back, { type: "tree", job: 1, tree: { phase: "done", result, shown: false } });
+    expect(ready(hidden).parts).toEqual([true, true, false, false, false, true]);
+  });
+
+  it("waits after every run, however small the scan, and not after a download", () => {
+    for (const tree of [{ phase: "done", result, shown: true }, { phase: "off" }, { phase: "none" }, { phase: "failed", code: "airway_memory" }] as const) {
+      const ended = ready(reducer(reducer(found(), busy("run")), { type: "tree", job: 1, tree }));
+      expect(ended.settling).toBeGreaterThan(0);
+    }
+    expect(ready(reducer(reducer(found(), busy("download")), { type: "tree", job: 1, tree: { phase: "off" } })).settling).toBe(0);
+  });
+
+  it("goes when the lobes are searched again", () => {
+    const again = reducer(reducer(found(), done), { type: "ai", job: 1, ai: { phase: "busy", progress: { stage: "download", fraction: 0 } } });
+    expect(ready(again).tree).toEqual({ phase: "off" });
+  });
+
+  it("ignores news of an older job, and keeps news for a lost view", () => {
+    const now = found();
+    expect(reducer(now, { ...done, job: 0 } as CtAction)).toBe(now);
+    const lost = reducer(reducer(now, busy("run")), { type: "lost" });
+    expect(ready(reducer(reducer(lost, done), { type: "redraw" })).tree).toMatchObject({ phase: "done" });
+  });
+});

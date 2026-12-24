@@ -59,6 +59,9 @@ export const PARTS: readonly { id: "lul" | "lll" | "rul" | "rml" | "rll" | "trac
   { id: "trachea", rgb: [128, 237, 153] },
 ];
 
+/** The airway tree. White: the demo's blue was nearly the left upper lobe's. */
+export const AIRWAY_RGB: [number, number, number] = [242, 242, 242];
+
 export function partsMap(on: readonly boolean[]) {
   const channel = (c: 0 | 1 | 2) => [0, ...PARTS.map((p) => p.rgb[c])];
   return { R: channel(0), G: channel(1), B: channel(2), A: [0, ...PARTS.map((_, i) => (on[i] ? 255 : 0))], I: [0, 1, 2, 3, 4, 5, 6] };

@@ -7,6 +7,7 @@ import { CtFail } from "./CtFail";
 import { LobesPanel } from "./LobesPanel";
 import { SAMPLES } from "./samples";
 import { SeriesPicker } from "./SeriesPicker";
+import { AirwayPanel } from "./AirwayPanel";
 import { startControls } from "./state";
 import type { Volume } from "./types";
 
@@ -145,5 +146,53 @@ describe("the lobe panel", () => {
     for (const [code, key] of [["lobes_too_big", "lobes.too_big"], ["model_unavailable", "lobes.download_failed"], ["lobes_memory", "lobes.failed"]] as const)
       expect(panel({ ai: { phase: "failed", code } })).toContain(t(key));
     expect(panel({ ai: { phase: "nolungs" } })).toContain(t("lobes.nolungs"));
+  });
+});
+
+describe("the airway panel", () => {
+  const panel = (over: Partial<Parameters<typeof AirwayPanel>[0]> = {}) =>
+    renderToStaticMarkup(<AirwayPanel t={t} tree={{ phase: "off" }} lobes phone={false} thick={false} onFind={nothing} onCancel={nothing} onShown={nothing} {...over} />);
+  const result = { planes: new Uint8Array(1), full: [1, 1, 1] as [number, number, number], solid: new ArrayBuffer(1), thick: false };
+
+  it("is not there before the lobes are found, nor on a phone", () => {
+    expect(panel({ lobes: false })).toBe("");
+    expect(panel({ phone: true })).toBe("");
+  });
+
+  it("offers the search, with the warning only for thick slices", () => {
+    expect(panel()).toContain(t("airway.find"));
+    expect(panel()).toContain(t("airway.intro"));
+    expect(panel()).not.toContain(t("airway.thick"));
+    expect(panel({ thick: true })).toContain(t("airway.thick"));
+  });
+
+  it("shows progress and a way out while it works", () => {
+    const html = panel({ tree: { phase: "busy", progress: { stage: "run", fraction: 0.6 } } });
+    expect(html).toContain(t("airway.run", { percent: 60 }));
+    expect(html).toContain(t("ct.cancel"));
+  });
+
+  it("has one switch and the caution when found, and the warning again on thick slices", () => {
+    const html = panel({ tree: { phase: "done", result, shown: true } });
+    expect(html.match(/aria-pressed="true"/g)).toHaveLength(1);
+    expect(html).toContain(t("airway.caution"));
+    expect(html).not.toContain(t("airway.thick"));
+    expect(panel({ tree: { phase: "done", result: { ...result, thick: true }, shown: false } })).toContain(t("airway.thick"));
+  });
+
+  it("names each ending in words of its own, and offers again only where it can help", () => {
+    expect(panel({ tree: { phase: "none" } })).toContain(t("airway.none"));
+    for (const [code, key, again] of [["airway_memory", "airway.memory", true], ["airway_too_big", "airway.too_big", false], ["model_unavailable", "lobes.download_failed", true], ["airway_unavailable", "lobes.unavailable", true], ["airway_unsupported", "lobes.unsupported", false], ["airway_failed", "lobes.failed", true]] as const) {
+      const html = panel({ tree: { phase: "failed", code } });
+      expect(html).toContain(t(key));
+      expect(html.includes(t("retry"))).toBe(again);
+    }
+  });
+
+  it("keeps one live region, which says how the search ended", () => {
+    const html = panel({ tree: { phase: "done", result, shown: true } });
+    expect(html.match(/role="status"/g)).toHaveLength(1);
+    expect(html).toContain(`role="status">${t("airway.found")}</p>`);
+    expect(panel()).toContain('role="status"></p>');
   });
 });
