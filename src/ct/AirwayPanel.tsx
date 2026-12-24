@@ -20,7 +20,7 @@ interface Props {
   onShown(shown: boolean): void;
 }
 
-const FAILURE: Record<AirwayError, string> = {
+const FAILURE: Record<AirwayError, Parameters<Translate>[0]> = {
   airway_memory: "airway.memory",
   airway_too_big: "airway.too_big",
   airway_failed: "lobes.failed",
