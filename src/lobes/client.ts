@@ -53,8 +53,9 @@ export function findLobes(planes: ArrayBuffer, { on, beforeRun, signal, spawn = 
       // a copy: the page keeps its planes for drawing again
       const copy = planes.slice(0);
       send({ type: "load", planes: copy }, [copy]);
-    } catch {
-      failed("lobes_failed");
+    } catch (e) {
+      // copying the planes is the one large allocation here
+      failed(e instanceof RangeError ? "lobes_memory" : "lobes_failed");
     }
   });
 }

@@ -1,7 +1,7 @@
 // The sliding window over the model grid. Pure: the worker hands in the model, the tests a fake one.
 import type { Dims } from "../ct/types";
 import { accumulate, argmax7, CLASSES, PATCH, tiles, toLabels, type Grid } from "./grid";
-import { LOBES_ERROR_CODES, type LobesError, type LobesResult } from "./types";
+import { LOBES_ERROR_CODES, type LobesError, type LobesResult, type WorkerRequest, type WorkerResponse } from "./types";
 
 /** Under this there is no lung in the scan, only stray voxels. */
 const MIN_LUNG_ML = 100;
@@ -31,5 +31,37 @@ export async function segment(grid: Grid, infer: (patch: Float32Array) => Promis
 export function codeOf(e: unknown): LobesError {
   const message = e instanceof Error ? e.message : "";
   const known = LOBES_ERROR_CODES.find((code) => code === message);
-  return known ?? (e instanceof RangeError || /out of memory|allocation failed|\bOOM\b/i.test(message) ? "lobes_memory" : "lobes_failed");
+  if (known) return known;
+  // a page where the manifest should be: the model could not be had
+  if (message === "ai_assets_missing") return "model_unavailable";
+  return e instanceof RangeError || /out of memory|allocation failed|failed to allocate|bad_alloc|\bOOM\b/i.test(message) ? "lobes_memory" : "lobes_failed";
+}
+
+interface HandlerDeps {
+  post(message: WorkerResponse): void;
+  load(planes: ArrayBuffer): Promise<void>;
+  withLock(run: () => Promise<void>): Promise<void>;
+  run(): Promise<LobesResult>;
+}
+
+/**
+ * The worker's side of the handshake. The GPU lock is taken before "loaded": the page gives up its viewer on that word,
+ * and must not do so while another tab still holds the card.
+ */
+export function createHandler({ post, load, withLock, run }: HandlerDeps) {
+  let go: () => void = () => undefined;
+  const serve = async (planes: ArrayBuffer) => {
+    await load(planes);
+    await withLock(async () => {
+      const started = new Promise<void>((resolve) => (go = resolve));
+      post({ type: "loaded" });
+      await started;
+      post({ type: "progress", progress: { stage: "run", fraction: 0 } });
+      post({ type: "done", labels: await run() });
+    });
+  };
+  return (request: WorkerRequest) => {
+    if (request.type === "go") return go();
+    serve(request.planes).catch((e: unknown) => post({ type: "error", code: codeOf(e) }));
+  };
 }

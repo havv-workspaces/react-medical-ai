@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { PATCH, toModelGrid } from "./grid";
-import { codeOf, segment } from "./run";
+import { codeOf, createHandler, segment } from "./run";
+import type { WorkerResponse } from "./types";
 
 /** 3 mm cubes of 40 x 30 x 80 voxels (x, y, z): one window in y and x, two along z. */
 function planes(): ArrayBuffer {
@@ -51,5 +52,41 @@ describe("codeOf", () => {
     expect(codeOf(new Error("failed to call OrtRun(). ERROR_MESSAGE: Out of memory"))).toBe("lobes_memory");
     expect(codeOf(new Error("something /secret/path"))).toBe("lobes_failed");
     expect(codeOf("text")).toBe("lobes_failed");
+    expect(codeOf(new Error("Failed to allocate memory for requested buffer of size 1"))).toBe("lobes_memory");
+    expect(codeOf(new Error("std::bad_alloc"))).toBe("lobes_memory");
+    expect(codeOf(new Error("ai_assets_missing"))).toBe("model_unavailable");
+  });
+});
+
+describe("createHandler", () => {
+  const tick = () => new Promise((r) => setTimeout(r));
+  function handler(load: () => Promise<void> = async () => undefined) {
+    const sent: WorkerResponse[] = [];
+    let grant!: () => void;
+    const granted = new Promise<void>((r) => (grant = r));
+    const run = vi.fn(async () => null);
+    const handle = createHandler({ post: (m) => sent.push(m), load, withLock: (fn) => granted.then(fn), run });
+    return { handle, sent, grant, run };
+  }
+
+  it("asks the page to free memory only once the graphics card is its own, and runs on go", async () => {
+    const { handle, sent, grant, run } = handler();
+    handle({ type: "load", planes: new ArrayBuffer(1) });
+    await tick();
+    expect(sent).toEqual([]); // another tab holds the lock: the viewer must stay
+    grant();
+    await tick();
+    expect(sent).toEqual([{ type: "loaded" }]);
+    expect(run).not.toHaveBeenCalled();
+    handle({ type: "go" });
+    await tick();
+    expect(sent.slice(1)).toEqual([{ type: "progress", progress: { stage: "run", fraction: 0 } }, { type: "done", labels: null }]);
+  });
+
+  it("answers a failure with its code", async () => {
+    const { handle, sent } = handler(async () => Promise.reject(new Error("lobes_too_big")));
+    handle({ type: "load", planes: new ArrayBuffer(1) });
+    await tick();
+    expect(sent).toEqual([{ type: "error", code: "lobes_too_big" }]);
   });
 });

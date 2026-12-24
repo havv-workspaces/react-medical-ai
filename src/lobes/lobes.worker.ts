@@ -3,8 +3,8 @@
 // the page terminates it, which also lets go of the GPU lock and every buffer. Only fixed codes are posted.
 import { allowOwnOriginWorkerUrls, browserDeps, loadModel, ortUrl, withGpuLock } from "@workspaces/shared/ml";
 import { PATCH, toModelGrid, type Grid } from "./grid";
-import { codeOf, segment } from "./run";
-import type { WorkerRequest, WorkerResponse } from "./types";
+import { createHandler, segment } from "./run";
+import type { LobesResult, WorkerRequest, WorkerResponse } from "./types";
 
 const MODEL_ID = "lobes-totalseg-v2";
 
@@ -29,40 +29,43 @@ async function load(planes: ArrayBuffer): Promise<void> {
     keepPartial: true,
     onProgress: ({ loaded, total }) => post({ type: "progress", progress: { stage: "download", fraction: loaded / total } }),
   });
-  post({ type: "loaded" });
 }
 
-async function run(): Promise<void> {
+async function run(): Promise<LobesResult> {
   // ONNX Runtime starts its threads from same-origin script URLs
   allowOwnOriginWorkerUrls(self as never, self.location.origin);
-  post({ type: "progress", progress: { stage: "run", fraction: 0 } });
-  const labels = await withGpuLock({ locks: navigator.locks, gpu: true, onWaiting: () => undefined }, async () => {
-    const ort = (await import(/* @vite-ignore */ ortUrl("jspi"))) as Ort;
-    ort.env.wasm.wasmPaths = "/ort/";
-    ort.env.wasm.numThreads = scope.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 1) : 1;
-    const [d, h, w] = PATCH;
-    const session = await ort.InferenceSession.create(new Uint8Array(model), {
-      // "simple" holds the fewest GPU buffers; a fixed size lets the shapes be worked out once
-      executionProviders: [{ name: "webgpu", storageBufferCacheMode: "simple" }],
-      freeDimensionOverrides: { d, h, w },
-      graphOptimizationLevel: "all",
-    });
-    return segment(
-      grid,
-      async (patch) => {
-        const input = new ort.Tensor("float32", patch, [1, 1, d, h, w]);
-        const output = (await session.run({ input })).output!;
-        const data = await output.getData();
-        output.dispose();
-        input.dispose();
-        return data;
-      },
-      (fraction) => post({ type: "progress", progress: { stage: "run", fraction } }),
-    );
+  const ort = (await import(/* @vite-ignore */ ortUrl("jspi"))) as Ort;
+  ort.env.wasm.wasmPaths = "/ort/";
+  ort.env.wasm.numThreads = scope.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 1) : 1;
+  const [d, h, w] = PATCH;
+  const session = await ort.InferenceSession.create(new Uint8Array(model), {
+    // "simple" holds the fewest GPU buffers; a fixed size lets the shapes be worked out once
+    executionProviders: [{ name: "webgpu", storageBufferCacheMode: "simple" }],
+    freeDimensionOverrides: { d, h, w },
+    graphOptimizationLevel: "all",
   });
-  post({ type: "done", labels }, labels ? [labels.planes.buffer as ArrayBuffer, labels.solid] : []);
+  return segment(
+    grid,
+    async (patch) => {
+      const input = new ort.Tensor("float32", patch, [1, 1, d, h, w]);
+      const output = (await session.run({ input })).output!;
+      const data = await output.getData();
+      output.dispose();
+      input.dispose();
+      return data;
+    },
+    (fraction) => post({ type: "progress", progress: { stage: "run", fraction } }),
+  );
 }
 
-scope.onmessage = ({ data }: MessageEvent<WorkerRequest>) => {
-  (data.type === "load" ? load(data.planes) : run()).catch((e: unknown) => post({ type: "error", code: codeOf(e) }));
-};
+const handle = createHandler({
+  post: (message) => {
+    const labels = message.type === "done" ? message.labels : null;
+    post(message, labels ? [labels.planes.buffer as ArrayBuffer, labels.solid] : []);
+  },
+  load,
+  withLock: (work) => withGpuLock({ locks: navigator.locks, gpu: true, onWaiting: () => undefined }, work),
+  run,
+});
+
+scope.onmessage = ({ data }: MessageEvent<WorkerRequest>) => handle(data);
