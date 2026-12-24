@@ -67,3 +67,35 @@ describe("retryable", () => {
     expect(CT_ERROR_CODES.filter(retryable)).toEqual(["ct_viewer_unavailable", "ct_reader_unavailable", "ct_sample_unavailable"]);
   });
 });
+
+describe("the lobes", () => {
+  const shown = run({ type: "start", job: 1, step: "prepare" }, { type: "ready", job: 1, volume: volume(), narrow: false });
+  const labels = { planes: new Uint8Array(1), full: [1, 1, 1] as [number, number, number], solid: new ArrayBuffer(1) };
+
+  it("start off, with every part on", () => {
+    expect(ready(shown).ai).toEqual({ phase: "off" });
+    expect(ready(shown).parts).toEqual([true, true, true, true, true, true]);
+  });
+
+  it("choose the 3D look when found, and give it back when they go", () => {
+    const done = ready(reducer(shown, { type: "ai", job: 1, ai: { phase: "done", labels } }));
+    expect(done.controls.look).toBe("lobes");
+    expect(ready(reducer(done, { type: "ai", job: 1, ai: { phase: "off" } })).controls.look).toBe("lung");
+    // progress leaves a look the visitor chose alone
+    const bone = reducer(shown, { type: "set", patch: { look: "bone" } });
+    expect(ready(reducer(bone, { type: "ai", job: 1, ai: { phase: "busy", progress: { stage: "download", fraction: 0 } } })).controls.look).toBe("bone");
+  });
+
+  it("are dropped by a new scan, and news for the old one changes nothing", () => {
+    const next = run({ type: "start", job: 1, step: "prepare" }, { type: "ready", job: 1, volume: volume(), narrow: false }, { type: "start", job: 2, step: "prepare" }, { type: "ready", job: 2, volume: volume(), narrow: false });
+    expect(reducer(next, { type: "ai", job: 1, ai: { phase: "done", labels } })).toBe(next);
+    expect(ready(next).ai).toEqual({ phase: "off" });
+  });
+
+  it("stay through a lost view, with the switches as they were", () => {
+    const done = reducer(reducer(shown, { type: "ai", job: 1, ai: { phase: "done", labels } }), { type: "parts", parts: [false, true, true, true, true, true] });
+    const back = ready(reducer(reducer(done, { type: "lost" }), { type: "redraw" }));
+    expect(back.ai).toMatchObject({ phase: "done" });
+    expect(back.parts[0]).toBe(false);
+  });
+});

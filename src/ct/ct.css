@@ -183,3 +183,52 @@
     padding-inline: 9px;
   }
 }
+
+/* the lobe search */
+.ct-ai > .btn {
+  align-self: flex-start;
+}
+
+.ct-ai .bar {
+  width: 100%;
+}
+
+.ct-parts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.ct-part {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.875rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ct-part[aria-pressed="true"] {
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+
+/* the fill says "on" as well as the border and the text */
+.ct-swatch {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--c);
+  border-radius: 4px;
+}
+
+.ct-part[aria-pressed="true"] .ct-swatch {
+  background: var(--c);
+}

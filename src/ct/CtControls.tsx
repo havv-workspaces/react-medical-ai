@@ -14,6 +14,8 @@ interface Props {
   /** Under 800 px: one view at a time. */
   narrow: boolean;
   sample?: Sample | undefined;
+  /** The lobes have been found: they are a 3D look too. */
+  lobes?: boolean;
   onChange(patch: Partial<Controls>): void;
   onAnother(): void;
 }
@@ -21,12 +23,12 @@ interface Props {
 // the order they are read in: axial first
 const ORDER: Plane[] = ["axial", "coronal", "sagittal"];
 
-export function CtControls({ t, lang, volume, controls, narrow, sample, onChange, onAnother }: Props) {
+export function CtControls({ t, lang, volume, controls, narrow, sample, lobes = false, onChange, onAnother }: Props) {
   const ct = volume.kind === "ct";
   const { slices, win, view } = controls;
   const items = <T extends string>(values: readonly T[], label: (v: T) => string) => values.map((value) => ({ value, label: label(value), lang }));
   const views: View[] = narrow ? [...ORDER, "solid"] : ["all", ...ORDER, "solid"];
-  const looks: Look[] = ct ? ["lung", "bone"] : ["surface"];
+  const looks: Look[] = ct ? (lobes ? ["lung", "bone", "lobes"] : ["lung", "bone"]) : ["surface"];
   // MR values have no fixed unit: the sliders run over the volume's own range
   const { level, width } = volume.range;
   const levels = ct ? { min: -1200, max: 1200, step: 1 } : { min: level - width, max: level + width, step: width / 200 };

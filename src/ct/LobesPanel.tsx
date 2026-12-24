@@ -1,0 +1,100 @@
+// The one AI of this section: the button, its progress, and a switch for each part it found.
+import { Button } from "@workspaces/shared";
+import { TriangleAlert } from "lucide-react";
+import type { Translate } from "../i18n";
+import type { Ai } from "./state";
+import { PARTS } from "./view";
+
+interface Props {
+  t: Translate;
+  ai: Ai;
+  parts: boolean[];
+  /** A touch device: said, not offered (the model is for computers). */
+  phone: boolean;
+  /** False where the browser cannot run it. */
+  supported: boolean;
+  onFind(): void;
+  onCancel(): void;
+  onParts(parts: boolean[]): void;
+}
+
+export function LobesPanel({ t, ai, parts, phone, supported, onFind, onCancel, onParts }: Props) {
+  const percent = ai.phase === "busy" ? Math.floor(ai.progress.fraction * 100) : 0;
+  const warn = (text: string) => (
+    <p className="ct-warn">
+      <TriangleAlert size={18} aria-hidden="true" />
+      <span>{text}</span>
+    </p>
+  );
+  const body = () => {
+    if (phone) return <p className="ct-note">{t("lobes.phone")}</p>;
+    if (!supported)
+      return (
+        <>
+          <Button disabled>{t("lobes.find")}</Button>
+          {warn(t("lobes.unsupported"))}
+        </>
+      );
+    switch (ai.phase) {
+      case "off":
+        return (
+          <>
+            <Button variant="primary" onClick={onFind}>
+              {t("lobes.find")}
+            </Button>
+            <p className="ct-note">{t("lobes.intro")}</p>
+          </>
+        );
+      case "busy":
+        return (
+          <>
+            <b aria-hidden="true">{t(`lobes.${ai.progress.stage}`, { percent })}</b>
+            <div className="bar" aria-hidden="true">
+              <span style={{ width: `${percent}%` }} />
+            </div>
+            {/* for screen readers: every tenth is enough */}
+            <p className="sr-only" role="status">
+              {t(`lobes.${ai.progress.stage}`, { percent: Math.floor(percent / 10) * 10 })}
+            </p>
+            <Button onClick={onCancel}>{t("ct.cancel")}</Button>
+          </>
+        );
+      case "done": {
+        const every = parts.every(Boolean);
+        return (
+          <>
+            <div className="ct-parts">
+              {PARTS.map((part, i) => (
+                <button key={part.id} type="button" className="ct-part" aria-pressed={parts[i]} onClick={() => onParts(parts.map((on, j) => (j === i ? !on : on)))}>
+                  <span className="ct-swatch" aria-hidden="true" style={{ "--c": `rgb(${part.rgb.join(",")})` } as React.CSSProperties} />
+                  {t(`lobes.${part.id}`)}
+                </button>
+              ))}
+            </div>
+            <Button onClick={() => onParts(parts.map(() => !every))}>{t(every ? "lobes.hide_all" : "lobes.show_all")}</Button>
+            <p className="ct-note">{t("lobes.caution")}</p>
+          </>
+        );
+      }
+      case "nolungs":
+        return warn(t("lobes.nolungs"));
+      case "failed": {
+        const key = ai.code === "lobes_too_big" ? "lobes.too_big" : ai.code === "lobes_unsupported" ? "lobes.unsupported" : ai.code.startsWith("model_") ? "lobes.download_failed" : "lobes.failed";
+        // trying again cannot make a scan smaller or a graphics card newer
+        const again = ai.code !== "lobes_too_big" && ai.code !== "lobes_unsupported";
+        return (
+          <>
+            {warn(t(key))}
+            {again && <Button onClick={onFind}>{t("retry")}</Button>}
+          </>
+        );
+      }
+    }
+  };
+  return (
+    <div className="ct-group ct-ai">
+      <h3>{t("lobes.title")}</h3>
+      {body()}
+    </div>
+  );
+}

@@ -1,7 +1,9 @@
 // What the CT page shows. Every piece of news names its job, so a superseded file changes nothing.
+import type { Labels } from "../lobes/grid";
+import type { LobesError, LobesProgress } from "../lobes/types";
 import type { Sample } from "./samples";
 import type { CtErrorCode, SeriesChoice, Step, Volume } from "./types";
-import { WINDOWS, type Look, type Slices, type View, type Win } from "./view";
+import { PARTS, WINDOWS, type Look, type Slices, type View, type Win } from "./view";
 
 export interface Controls {
   view: View;
@@ -24,7 +26,10 @@ export function startControls(volume: Volume, narrow: boolean): Controls {
   return { view: narrow ? "axial" : "all", preset: ct ? "lung" : "custom", win, home: win, look: ct ? "lung" : "surface", turn: 0, cut: 0, slices: null };
 }
 
-type Shown = { volume: Volume; sample?: Sample | undefined; controls: Controls };
+/** The lobe search on the scan shown. */
+export type Ai = { phase: "off" } | { phase: "busy"; progress: LobesProgress } | { phase: "done"; labels: Labels } | { phase: "nolungs" } | { phase: "failed"; code: LobesError };
+
+type Shown = { volume: Volume; sample?: Sample | undefined; controls: Controls; ai: Ai; parts: boolean[] };
 export type CtState = { job: number } & (
   | { phase: "idle" }
   | { phase: "loading"; step: Step }
@@ -43,6 +48,8 @@ export type CtAction =
   | { type: "failed"; job: number; code: CtErrorCode }
   | { type: "reset"; job: number }
   | { type: "set"; patch: Partial<Controls> }
+  | { type: "ai"; job: number; ai: Ai }
+  | { type: "parts"; parts: boolean[] }
   | { type: "lost" }
   | { type: "redraw" };
 
@@ -56,16 +63,25 @@ export function reducer(state: CtState, action: CtAction): CtState {
       return { job: action.job, phase: "idle" };
     case "set":
       return state.phase === "ready" ? { ...state, controls: { ...state.controls, ...action.patch } } : state;
+    case "parts":
+      return state.phase === "ready" ? { ...state, parts: action.parts } : state;
     case "lost":
       return state.phase === "ready" ? { ...state, phase: "lost" } : state;
     case "redraw":
       return state.phase === "lost" ? { ...state, phase: "ready", controls: { ...state.controls, slices: null } } : state;
   }
   if (action.job !== state.job) return state;
+  if (action.type === "ai") {
+    if (state.phase !== "ready") return state;
+    const { look } = state.controls;
+    // found: the lobes are what was asked for; gone: a look that needs them cannot stay
+    const next: Look = action.ai.phase === "done" ? "lobes" : look === "lobes" ? "lung" : look;
+    return { ...state, ai: action.ai, controls: { ...state.controls, look: next } };
+  }
   if (action.type === "step") return { job: state.job, phase: "loading", step: action.step };
   if (action.type === "choose") return { job: state.job, phase: "choose", series: action.series };
   if (action.type === "failed") return { job: state.job, phase: "error", code: action.code };
-  return { job: state.job, phase: "ready", volume: action.volume, sample: action.sample, controls: startControls(action.volume, action.narrow) };
+  return { job: state.job, phase: "ready", volume: action.volume, sample: action.sample, controls: startControls(action.volume, action.narrow), ai: { phase: "off" }, parts: PARTS.map(() => true) };
 }
 
 /** Trying again only helps when a download, not the scan, was the problem. */

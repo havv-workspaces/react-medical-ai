@@ -34,7 +34,7 @@ function useMode(): [Mode, (mode: Mode) => void] {
   return [mode, (next) => void (location.hash = next === "ct" ? "ct" : "")];
 }
 
-type CtPage = ComponentType<{ t: Translate; lang: Lang; onViewing(viewing: boolean): void }>;
+type CtPage = ComponentType<{ t: Translate; lang: Lang; onViewing(viewing: boolean): void; onNeedGpu(): void }>;
 
 // On its own line: Vite wraps an import() together with a .then() written on it, and a stylesheet that fails to
 // load would then reject past the handler
@@ -53,6 +53,8 @@ function useCtPage(wanted: boolean) {
   }, [wanted, page]);
   return { Page: page, failed };
 }
+
+const releaseGpu = () => client?.release();
 
 // one worker for the page's life (module level: StrictMode's double effects must not close it)
 let client: CxrClient | undefined;
@@ -163,7 +165,7 @@ export default function App() {
         </div>
         {mode === "ct" &&
           (ct.Page ? (
-            <ct.Page t={t} lang={lang} onViewing={setViewing} />
+            <ct.Page t={t} lang={lang} onViewing={setViewing} onNeedGpu={releaseGpu} />
           ) : !ct.failed ? (
             <div className="bench">
               <div className="stage">

@@ -4,6 +4,7 @@ import { makeT } from "../i18n";
 import { CtControls } from "./CtControls";
 import { CtEmpty } from "./CtEmpty";
 import { CtFail } from "./CtFail";
+import { LobesPanel } from "./LobesPanel";
 import { SAMPLES } from "./samples";
 import { SeriesPicker } from "./SeriesPicker";
 import { startControls } from "./state";
@@ -86,5 +87,40 @@ describe("messages", () => {
     expect(fail("ct_sample_unavailable")).toContain(t("retry"));
     expect(fail("ct_corrupt")).not.toContain(t("retry"));
     expect(fail("ct_corrupt")).toContain('role="alert"');
+  });
+});
+
+describe("the lobe panel", () => {
+  const all = [true, true, true, true, true, true];
+  const panel = (over: Partial<Parameters<typeof LobesPanel>[0]> = {}) =>
+    renderToStaticMarkup(<LobesPanel t={t} ai={{ phase: "off" }} parts={all} phone={false} supported onFind={nothing} onCancel={nothing} onParts={nothing} {...over} />);
+  const labels = { planes: new Uint8Array(1), full: [1, 1, 1] as [number, number, number], solid: new ArrayBuffer(1) };
+
+  it("on a phone says it needs a computer and offers nothing", () => {
+    const html = panel({ phone: true });
+    expect(html).toContain(t("lobes.phone"));
+    expect(html).not.toContain("<button");
+  });
+
+  it("offers the search, and says why where it cannot run", () => {
+    expect(panel()).toContain(t("lobes.find"));
+    expect(panel()).toContain(t("lobes.intro"));
+    const no = panel({ supported: false });
+    expect(no).toContain("disabled");
+    expect(no).toContain(t("lobes.unsupported"));
+  });
+
+  it("has a switch for each of the six parts, and the caution", () => {
+    const html = panel({ ai: { phase: "done", labels }, parts: [false, true, true, true, true, true] });
+    expect(html.match(/aria-pressed="true"/g)).toHaveLength(5);
+    expect(html.match(/aria-pressed="false"/g)).toHaveLength(1);
+    expect(html).toContain(t("lobes.show_all"));
+    expect(html).toContain(t("lobes.caution"));
+  });
+
+  it("names each failure in words of its own", () => {
+    for (const [code, key] of [["lobes_too_big", "lobes.too_big"], ["model_unavailable", "lobes.download_failed"], ["lobes_memory", "lobes.failed"]] as const)
+      expect(panel({ ai: { phase: "failed", code } })).toContain(t(key));
+    expect(panel({ ai: { phase: "nolungs" } })).toContain(t("lobes.nolungs"));
   });
 });

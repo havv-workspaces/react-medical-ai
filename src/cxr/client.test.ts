@@ -149,3 +149,25 @@ describe("createCxrClient", () => {
     expect(workers[1]!.terminated).toBe(true);
   });
 });
+
+describe("release", () => {
+  it("ends an idle worker, which gives its graphics memory back, and the next file starts another", async () => {
+    const { cxr, workers } = client();
+    cxr.warm();
+    cxr.release();
+    expect(workers[0]!.terminated).toBe(true);
+    void cxr.analyse(file(PNG), () => undefined).catch(() => undefined);
+    await tick();
+    expect(workers).toHaveLength(2);
+  });
+
+  it("leaves a worker that is scoring a film alone", async () => {
+    const { cxr, workers } = client();
+    const scored = cxr.analyse(file(PNG), () => undefined);
+    await tick();
+    cxr.release();
+    expect(workers[0]!.terminated).toBe(false);
+    workers[0]!.answer({ id: workers[0]!.sent[0]!.id, type: "done", result: result("now") });
+    await expect(scored).resolves.toMatchObject({ at: "now" });
+  });
+});

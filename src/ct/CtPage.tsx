@@ -4,12 +4,15 @@ import { Button } from "@workspaces/shared";
 import { ImageUp, Monitor, RotateCcw, TriangleAlert } from "lucide-react";
 import { useEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from "react";
 import type { Lang, Translate } from "../i18n";
-import { findLobes } from "../lobes/client";
+import { findLobes, lobesSupported } from "../lobes/client";
+import { codeOf } from "../lobes/run";
+import type { LobesProgress } from "../lobes/types";
 import "./ct.css";
 import { CtControls } from "./CtControls";
 import { CtEmpty, Samples } from "./CtEmpty";
 import { CtFail } from "./CtFail";
 import { CtStage } from "./CtStage";
+import { LobesPanel } from "./LobesPanel";
 import { createCtLoader } from "./load";
 import type { Sample } from "./samples";
 import { max3dTexture } from "./scene";
@@ -36,9 +39,11 @@ interface Props {
   lang: Lang;
   /** A scan is on screen, or no longer: Mun keeps quiet over it. */
   onViewing(viewing: boolean): void;
+  /** The lobe model is about to take the graphics card: whoever else holds it lets go. */
+  onNeedGpu(): void;
 }
 
-export default function CtPage({ t, lang, onViewing }: Props) {
+export default function CtPage({ t, lang, onViewing, onNeedGpu }: Props) {
   /** A touch device opens the samples only: no files of the visitor's own. */
   const phone = useMedia("(pointer: coarse)");
   const narrow = useMedia("(max-width: 799px)");
@@ -52,10 +57,15 @@ export default function CtPage({ t, lang, onViewing }: Props) {
   /** The DICOM reader was already tried again once. */
   const retried = useRef(false);
   const [dragging, setDragging] = useState(false);
+  /** The lobe search in hand. */
+  const search = useRef<AbortController | null>(null);
+  const [canFind, setCanFind] = useState(true);
+  useEffect(() => void lobesSupported().then(setCanFind), []);
   // leaving the section ends the work in hand, a folder still being walked included
   useEffect(
     () => () => {
       jobs.current++;
+      search.current?.abort();
       loader.cancel();
     },
     [loader],
@@ -63,6 +73,7 @@ export default function CtPage({ t, lang, onViewing }: Props) {
 
   function begin(first: Step["step"], repeat: () => void, work: (limits: Limits, on: (s: Step) => void) => Promise<Result>) {
     again.current = repeat;
+    search.current?.abort();
     const job = ++jobs.current;
     dispatch({ type: "start", job, step: first });
     // the button that was pressed is about to be replaced: keep the keyboard in the viewer
@@ -98,6 +109,7 @@ export default function CtPage({ t, lang, onViewing }: Props) {
     again.current();
   };
   const reset = () => {
+    search.current?.abort();
     loader.cancel();
     dispatch({ type: "reset", job: ++jobs.current });
     stage.current?.focus({ preventScroll: true });
@@ -105,6 +117,7 @@ export default function CtPage({ t, lang, onViewing }: Props) {
 
   /** A dropped folder takes a while to walk: it is a job from the drop on, so that a later choice wins. */
   function openDropped(items: DataTransferItemList, plain: File[]) {
+    search.current?.abort();
     loader.cancel();
     const job = ++jobs.current;
     dispatch({ type: "start", job, step: "list" });
@@ -172,6 +185,41 @@ export default function CtPage({ t, lang, onViewing }: Props) {
     if (volume && (!at || at === document.body || stage.current?.contains(at))) stage.current?.querySelector<HTMLElement>(".ct-host")?.focus({ preventScroll: true });
   }, [volume]);
 
+  function find() {
+    if (!volume) return;
+    search.current?.abort();
+    const controller = (search.current = new AbortController());
+    const job = jobs.current;
+    let shown = "";
+    const on = (progress: LobesProgress) => {
+      // a download reports every chunk: only a new whole percent is news
+      const key = `${progress.stage} ${Math.floor(progress.fraction * 100)}`;
+      if (key === shown || controller.signal.aborted) return;
+      shown = key;
+      dispatch({ type: "ai", job, ai: { phase: "busy", progress } });
+    };
+    on({ stage: "download", fraction: 0 });
+    findLobes(volume.planes, {
+      on,
+      signal: controller.signal,
+      // the viewer is not drawn while the model runs: the two together do not fit
+      beforeRun: async () => {
+        onNeedGpu();
+        on({ stage: "run", fraction: 0 });
+        await new Promise((done) => setTimeout(done, 100));
+      },
+    }).then(
+      (labels) => controller.signal.aborted || dispatch({ type: "ai", job, ai: labels ? { phase: "done", labels } : { phase: "nolungs" } }),
+      (e: unknown) => controller.signal.aborted || dispatch({ type: "ai", job, ai: { phase: "failed", code: codeOf(e) } }),
+    );
+  }
+  const stopSearch = () => {
+    search.current?.abort();
+    dispatch({ type: "ai", job: jobs.current, ai: { phase: "off" } });
+  };
+  const ai = state.phase === "ready" ? state.ai : null;
+  const running = ai?.phase === "busy" && ai.progress.stage === "run";
+
   const progress = (step: Step) => t(`ct.step.${step.step}`) + (step.fraction === undefined ? "" : ` ${Math.floor(step.fraction * 100)}%`);
   // for screen readers: every tenth is enough
   const spoken = (step: Step) => t(`ct.step.${step.step}`) + (step.fraction === undefined ? "" : ` ${Math.floor(step.fraction * 10) * 10}%`);
@@ -212,8 +260,17 @@ export default function CtPage({ t, lang, onViewing }: Props) {
               </div>
             </div>
           )}
-          {state.phase === "ready" && controls && (
+          {running && (
+            <div className="ct-center">
+              <b>{t("lobes.cover")}</b>
+              <p>{t("lobes.cover_note")}</p>
+            </div>
+          )}
+          {state.phase === "ready" && controls && !running && (
             <CtStage
+              labels={state.ai.phase === "done" ? state.ai.labels : null}
+              parts={state.parts}
+              onLabelsFailed={() => dispatch({ type: "ai", job: state.job, ai: { phase: "failed", code: "lobes_failed" } })}
               t={t}
               volume={state.volume}
               view={controls.view}
@@ -239,7 +296,12 @@ export default function CtPage({ t, lang, onViewing }: Props) {
       </div>
       <section className="ct-side">
         {state.phase === "ready" && controls ? (
+          <>
+          {state.volume.kind === "ct" && (
+            <LobesPanel t={t} ai={state.ai} parts={state.parts} phone={phone} supported={canFind} onFind={find} onCancel={stopSearch} onParts={(parts) => dispatch({ type: "parts", parts })} />
+          )}
           <CtControls
+            lobes={state.ai.phase === "done"}
             t={t}
             lang={lang}
             volume={state.volume}
@@ -249,6 +311,7 @@ export default function CtPage({ t, lang, onViewing }: Props) {
             onChange={(patch) => dispatch({ type: "set", patch })}
             onAnother={reset}
           />
+          </>
         ) : (
           <>
             {state.phase === "idle" && !phone && (

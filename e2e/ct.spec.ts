@@ -471,3 +471,106 @@ test.describe("on the way in", () => {
     await expect(page.getByRole("button", { name: "CT, MRI", exact: true })).toBeFocused();
   });
 });
+
+test.describe("finding the lobes", () => {
+  // a service worker's own requests are not routed
+  test.use({ serviceWorkers: "block" });
+  test.beforeEach(async ({ page }, info) => {
+    test.skip(info.project.name.includes("mobile"));
+    await page.addInitScript(() => addEventListener("securitypolicyviolation", (e: SecurityPolicyViolationEvent) => console.error(`CSP ${e.violatedDirective} ${e.blockedURI}`)));
+  });
+  const find = (page: Page) => page.getByRole("button", { name: "Tìm thuỳ phổi và khí quản" });
+  const parts = (page: Page) => page.locator(".ct-part");
+  const sample = async (page: Page) => {
+    await page.getByRole("button", { name: "Ngực, lát 1,5 mm" }).click();
+    await expect(slider(page, "Ngang: lát")).toBeVisible();
+  };
+
+  test("a sample CT, after an X-ray was scored: six parts, the slices kept, nothing from outside", async ({ page, context, baseURL }) => {
+    test.setTimeout(120_000);
+    const errors = watch(page);
+    const outside: string[] = [];
+    context.on("request", (r) => !r.url().startsWith(baseURL!) && !r.url().startsWith("blob:") && outside.push(r.url()));
+    await page.goto("/");
+    await choose(page, "film.png", synthetic().png);
+    await expect(page.locator("[data-testid=score-row]")).toHaveCount(6);
+    await page.getByRole("button", { name: "CT, MRI" }).click();
+    await sample(page);
+    await slider(page, "Ngang: lát").fill("170");
+    await slider(page, "Xoay").fill("40");
+    const before = await page.locator(".ct-view canvas").screenshot();
+    await find(page).click();
+    await expect(page.getByText("Khung xem tạm đóng")).toBeVisible();
+    await expect(parts(page)).toHaveCount(6, { timeout: 60_000 });
+    await expect(page.locator(".ct-part[aria-pressed=true]")).toHaveCount(6);
+    await expect(page.getByRole("button", { name: "Thuỳ", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await expect(slider(page, "Ngang: lát")).toHaveValue("170");
+    await expect(slider(page, "Xoay")).toHaveValue("40");
+    await page.waitForTimeout(1000);
+    const labelled = await page.locator(".ct-view canvas").screenshot();
+    expect(labelled.equals(before)).toBe(false);
+    await page.getByRole("button", { name: "Ẩn tất cả" }).click();
+    await page.waitForTimeout(500);
+    expect((await page.locator(".ct-view canvas").screenshot()).equals(labelled)).toBe(false);
+    await expect(page.locator(".ct-part[aria-pressed=false]")).toHaveCount(6);
+    // a browser short of memory drops the picture: drawing again brings the lobes back with it
+    await page.evaluate(() => (window as unknown as { __ct: Hooks }).__ct.lose());
+    await page.getByRole("button", { name: "Vẽ lại" }).click();
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __ct?: LabelHooks }).__ct?.drawn() ?? false)).toBe(true);
+    await expect(page.locator(".ct-part[aria-pressed=false]")).toHaveCount(6);
+    // the next scan starts without them
+    await openFile(page, "chest.zip");
+    await shown(page);
+    await expect(find(page)).toBeVisible();
+    await expect(page.getByRole("button", { name: "Thuỳ", exact: true })).toHaveCount(0);
+    expect(errors).toEqual([]);
+    expect(outside).toEqual([]);
+  });
+
+  test("a scan without lungs says so", async ({ page }) => {
+    await page.goto("/#ct");
+    await openFile(page, "chest.zip");
+    await shown(page);
+    await find(page).click();
+    await expect(page.getByText("Không tìm thấy phổi trong ảnh này.")).toBeVisible({ timeout: 45_000 });
+    await expect(host(page)).toBeVisible();
+    await expect(parts(page)).toHaveCount(0);
+  });
+
+  test("cancel, or another scan, while the model downloads: nothing of it appears", async ({ page }) => {
+    let held: (() => void)[] = [];
+    await page.route("**/models/lobes-totalseg-v2/p/**", async (route) => {
+      await new Promise<void>((r) => held.push(r));
+      await route.continue().catch(() => undefined);
+    });
+    await page.goto("/#ct");
+    await openFile(page, "chest.zip");
+    await shown(page);
+    await find(page).click();
+    await expect(page.getByText(/Đang tải mô hình/).first()).toBeVisible();
+    await page.getByRole("button", { name: "Huỷ" }).click();
+    await expect(find(page)).toBeVisible();
+    await find(page).click();
+    await openFile(page, "chest.nii.gz");
+    await shown(page);
+    held.forEach((r) => r());
+    held = [];
+    await page.waitForTimeout(3000);
+    await expect(find(page)).toBeVisible();
+    await expect(page.getByText("Không tìm thấy phổi trong ảnh này.")).toHaveCount(0);
+    await expect(host(page)).toBeVisible();
+  });
+
+  test("without WebGPU the button is off and says why; a MRI has no button at all", async ({ page }) => {
+    await page.addInitScript(() => Object.defineProperty(Navigator.prototype, "gpu", { get: () => undefined }));
+    await page.goto("/#ct");
+    await openFile(page, "chest.zip");
+    await shown(page);
+    await expect(find(page)).toBeDisabled();
+    await expect(page.getByText("cần WebGPU")).toBeVisible();
+    await openFile(page, "two.zip");
+    await page.getByRole("button", { name: /^MR, 12 ảnh/ }).click();
+    await shown(page, "12");
+    await expect(page.getByText("Thuỳ phổi và khí quản")).toHaveCount(0);
+  });
+});

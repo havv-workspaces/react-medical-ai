@@ -98,6 +98,10 @@ export function createCxrClient(spawn: () => Worker, options: { forceWasm?: bool
         stop();
       }
     },
+    /** Gives the worker's graphics memory back, for another model; a film being scored keeps its worker. */
+    release(): void {
+      if (!current) stop();
+    },
     dispose() {
       current?.reject(new DOMException("disposed", "AbortError"));
       current = null;

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { Translate } from "../i18n";
+import type { Labels } from "../lobes/grid";
 import "./ct.css";
 import { createScene, type Scene } from "./scene";
 import type { Volume } from "./types";
@@ -15,6 +16,10 @@ interface Props {
   cut: number;
   /** Null until the scene has said how many slices there are. */
   slices: Slices | null;
+  /** The lobes to draw, and which of them. */
+  labels: Labels | null;
+  parts: boolean[];
+  onLabelsFailed(): void;
   onSlices(s: Slices): void;
   /** The 3D picture was turned by dragging it. */
   onTurn(degrees: number): void;
@@ -23,14 +28,14 @@ interface Props {
 }
 
 /** The picture. It is hidden from assistive technology: the controls beside it reach everything it does. */
-export function CtStage({ t, volume, view, win, look, turn, cut, slices, onSlices, onTurn, onLost }: Props) {
+export function CtStage({ t, volume, view, win, look, turn, cut, slices, labels, parts, onLabelsFailed, onSlices, onTurn, onLost }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const [scene, setScene] = useState<Scene | null>(null);
-  const out = useRef({ onSlices, onTurn, onLost });
-  out.current = { onSlices, onTurn, onLost };
+  const out = useRef({ onSlices, onTurn, onLost, onLabelsFailed });
+  out.current = { onSlices, onTurn, onLost, onLabelsFailed };
   /** What a new scene starts with, so that it never shows the defaults first. */
-  const start = useRef({ view, win, look, turn, cut });
-  start.current = { view, win, look, turn, cut };
+  const start = useRef({ view, win, look, turn, cut, slices });
+  start.current = { view, win, look, turn, cut, slices };
 
   useEffect(() => {
     let over = false;
@@ -50,7 +55,10 @@ export function CtStage({ t, volume, view, win, look, turn, cut, slices, onSlice
       next.setTurn(s.turn);
       next.setCut(s.cut);
       await next.show(volume);
-      if (!over) setScene(next);
+      if (over) return;
+      // a scene made again (after the lobe search) goes back to the slices it left
+      if (s.slices) for (const p of PLANES) next.setSlice(p, s.slices[p].slice);
+      setScene(next);
     };
     // no WebGL, not enough graphics memory: the page is told, never left with a black box
     begin().catch(() => over || out.current.onLost());
@@ -66,6 +74,10 @@ export function CtStage({ t, volume, view, win, look, turn, cut, slices, onSlice
   useEffect(() => scene?.setLook(look), [scene, look]);
   useEffect(() => scene?.setTurn(turn), [scene, turn]);
   useEffect(() => scene?.setCut(cut), [scene, cut]);
+  useEffect(() => scene?.setParts(parts), [scene, parts]);
+  useEffect(() => {
+    scene?.setLabels(labels).catch(() => out.current.onLabelsFailed());
+  }, [scene, labels]);
   useEffect(() => {
     if (slices) for (const p of PLANES) scene?.setSlice(p, slices[p].slice);
   }, [scene, slices]);
