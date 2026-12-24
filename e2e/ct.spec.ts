@@ -532,7 +532,7 @@ test.describe("finding the lobes", () => {
     await openFile(page, "chest.zip");
     await shown(page);
     await find(page).click();
-    await expect(page.getByText("Không tìm thấy phổi trong ảnh này.")).toBeVisible({ timeout: 45_000 });
+    await expect(page.locator(".ct-ai .ct-warn")).toContainText("Không tìm thấy phổi trong ảnh này.", { timeout: 45_000 });
     await expect(host(page)).toBeVisible();
     await expect(parts(page)).toHaveCount(0);
   });
@@ -548,6 +548,8 @@ test.describe("finding the lobes", () => {
     await shown(page);
     await find(page).click();
     await expect(page.getByText(/Đang tải mô hình/).first()).toBeVisible();
+    // the button that was pressed is gone: the keyboard stays in the viewer
+    expect(await page.evaluate(() => document.activeElement === document.body)).toBe(false);
     await page.getByRole("button", { name: "Huỷ" }).click();
     await expect(find(page)).toBeVisible();
     await find(page).click();

@@ -65,7 +65,8 @@ describe("createHandler", () => {
     let grant!: () => void;
     const granted = new Promise<void>((r) => (grant = r));
     const run = vi.fn(async () => null);
-    const handle = createHandler({ post: (m) => sent.push(m), load, withLock: (fn) => granted.then(fn), run });
+    const withLock = (fn: () => Promise<void>, onWaiting: () => void) => (onWaiting(), granted.then(fn));
+    const handle = createHandler({ post: (m) => sent.push(m), load, withLock, run });
     return { handle, sent, grant, run };
   }
 
@@ -73,14 +74,15 @@ describe("createHandler", () => {
     const { handle, sent, grant, run } = handler();
     handle({ type: "load", planes: new ArrayBuffer(1) });
     await tick();
-    expect(sent).toEqual([]); // another tab holds the lock: the viewer must stay
+    // another tab holds the lock: the page is told, and keeps its viewer
+    expect(sent).toEqual([{ type: "progress", progress: { stage: "wait", fraction: 0 } }]);
     grant();
     await tick();
-    expect(sent).toEqual([{ type: "loaded" }]);
+    expect(sent.slice(1)).toEqual([{ type: "loaded" }]);
     expect(run).not.toHaveBeenCalled();
     handle({ type: "go" });
     await tick();
-    expect(sent.slice(1)).toEqual([{ type: "progress", progress: { stage: "run", fraction: 0 } }, { type: "done", labels: null }]);
+    expect(sent.slice(2)).toEqual([{ type: "progress", progress: { stage: "run", fraction: 0 } }, { type: "done", labels: null }]);
   });
 
   it("answers a failure with its code", async () => {

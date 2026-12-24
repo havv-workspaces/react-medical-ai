@@ -99,3 +99,31 @@ describe("the lobes", () => {
     expect(back.parts[0]).toBe(false);
   });
 });
+
+describe("the viewer around a lobe run", () => {
+  const volumeOf = (bytes: number): Volume => ({ ...volume(), planes: new ArrayBuffer(bytes) });
+  const shown = (bytes: number) => run({ type: "start", job: 1, step: "prepare" }, { type: "ready", job: 1, volume: volumeOf(bytes), narrow: false });
+  const running: CtAction = { type: "ai", job: 1, ai: { phase: "busy", progress: { stage: "run", fraction: 0.4 } } };
+  const labels = { planes: new Uint8Array(1), full: [1, 1, 1] as [number, number, number], solid: new ArrayBuffer(1) };
+
+  it("stays closed a moment after a run on a large scan, however the run ended", () => {
+    for (const ai of [{ phase: "done", labels }, { phase: "off" }, { phase: "nolungs" }, { phase: "failed", code: "lobes_memory" }] as const) {
+      const ended = ready(reducer(reducer(shown(100_000_000), running), { type: "ai", job: 1, ai }));
+      expect(ended.settling).toBe(true);
+      expect(ready(reducer(ended, { type: "settled", job: 1 })).settling).toBe(false);
+    }
+  });
+
+  it("is drawn again at once for a small scan, or when the model never ran", () => {
+    expect(ready(reducer(reducer(shown(1000), running), { type: "ai", job: 1, ai: { phase: "off" } })).settling).toBe(false);
+    const downloading = reducer(shown(100_000_000), { type: "ai", job: 1, ai: { phase: "busy", progress: { stage: "download", fraction: 0.2 } } });
+    expect(ready(reducer(downloading, { type: "ai", job: 1, ai: { phase: "off" } })).settling).toBe(false);
+  });
+
+  it("takes the news of the search while the picture is lost", () => {
+    const lost = reducer(reducer(shown(1000), { type: "ai", job: 1, ai: { phase: "busy", progress: { stage: "download", fraction: 0.2 } } }), { type: "lost" });
+    const answered = reducer(lost, { type: "ai", job: 1, ai: { phase: "done", labels } });
+    expect(answered.phase).toBe("lost");
+    expect(ready(reducer(answered, { type: "redraw" })).ai).toMatchObject({ phase: "done" });
+  });
+});

@@ -64,7 +64,7 @@ const handle = createHandler({
     post(message, labels ? [labels.planes.buffer as ArrayBuffer, labels.solid] : []);
   },
   load,
-  withLock: (work) => withGpuLock({ locks: navigator.locks, gpu: true, onWaiting: () => undefined }, work),
+  withLock: (work, onWaiting) => withGpuLock({ locks: navigator.locks, gpu: true, onWaiting }, work),
   run,
 });
 

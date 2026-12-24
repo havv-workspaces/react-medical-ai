@@ -185,6 +185,10 @@ export default function CtPage({ t, lang, onViewing, onNeedGpu }: Props) {
     if (volume && (!at || at === document.body || stage.current?.contains(at))) stage.current?.querySelector<HTMLElement>(".ct-host")?.focus({ preventScroll: true });
   }, [volume]);
 
+  /** The button that was pressed is about to be replaced: keep the keyboard in the viewer. */
+  function keepFocus() {
+    if (document.activeElement !== document.body) stage.current?.focus({ preventScroll: true });
+  }
   function find() {
     if (!volume) return;
     search.current?.abort();
@@ -198,6 +202,7 @@ export default function CtPage({ t, lang, onViewing, onNeedGpu }: Props) {
       shown = key;
       dispatch({ type: "ai", job, ai: { phase: "busy", progress } });
     };
+    keepFocus();
     on({ stage: "download", fraction: 0 });
     findLobes(volume.planes, {
       on,
@@ -214,11 +219,18 @@ export default function CtPage({ t, lang, onViewing, onNeedGpu }: Props) {
     );
   }
   const stopSearch = () => {
+    keepFocus();
     search.current?.abort();
     dispatch({ type: "ai", job: jobs.current, ai: { phase: "off" } });
   };
   const ai = state.phase === "ready" ? state.ai : null;
   const running = ai?.phase === "busy" && ai.progress.stage === "run";
+  const settling = state.phase === "ready" && state.settling;
+  useEffect(() => {
+    if (!settling) return;
+    const timer = setTimeout(() => dispatch({ type: "settled", job: jobs.current }), 2500);
+    return () => clearTimeout(timer);
+  }, [settling]);
 
   const progress = (step: Step) => t(`ct.step.${step.step}`) + (step.fraction === undefined ? "" : ` ${Math.floor(step.fraction * 100)}%`);
   // for screen readers: every tenth is enough
@@ -260,13 +272,13 @@ export default function CtPage({ t, lang, onViewing, onNeedGpu }: Props) {
               </div>
             </div>
           )}
-          {running && (
+          {(running || settling) && (
             <div className="ct-center">
-              <b>{t("lobes.cover")}</b>
-              <p>{t("lobes.cover_note")}</p>
+              <b>{t(running ? "lobes.cover" : "lobes.reopen")}</b>
+              {running && <p>{t("lobes.cover_note")}</p>}
             </div>
           )}
-          {state.phase === "ready" && controls && !running && (
+          {state.phase === "ready" && controls && !running && !settling && (
             <CtStage
               labels={state.ai.phase === "done" ? state.ai.labels : null}
               parts={state.parts}

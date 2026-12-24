@@ -40,7 +40,8 @@ export function codeOf(e: unknown): LobesError {
 interface HandlerDeps {
   post(message: WorkerResponse): void;
   load(planes: ArrayBuffer): Promise<void>;
-  withLock(run: () => Promise<void>): Promise<void>;
+  /** `onWaiting`: the card is not free yet. */
+  withLock(run: () => Promise<void>, onWaiting: () => void): Promise<void>;
   run(): Promise<LobesResult>;
 }
 
@@ -58,7 +59,7 @@ export function createHandler({ post, load, withLock, run }: HandlerDeps) {
       await started;
       post({ type: "progress", progress: { stage: "run", fraction: 0 } });
       post({ type: "done", labels: await run() });
-    });
+    }, () => post({ type: "progress", progress: { stage: "wait", fraction: 0 } }));
   };
   return (request: WorkerRequest) => {
     if (request.type === "go") return go();

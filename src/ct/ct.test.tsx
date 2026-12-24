@@ -118,6 +118,16 @@ describe("the lobe panel", () => {
     expect(html).toContain(t("lobes.caution"));
   });
 
+  it("keeps one live region, which says how the search ended", () => {
+    for (const [ai, key] of [[{ phase: "done", labels }, "lobes.found"], [{ phase: "nolungs" }, "lobes.nolungs"], [{ phase: "failed", code: "lobes_memory" }, "lobes.failed"]] as const) {
+      const html = panel({ ai });
+      expect(html.match(/role="status"/g)).toHaveLength(1);
+      expect(html).toContain(`role="status">${t(key)}</p>`);
+    }
+    expect(panel()).toContain('role="status"></p>');
+    expect(panel({ ai: { phase: "busy", progress: { stage: "wait", fraction: 0 } } })).toContain(t("lobes.wait"));
+  });
+
   it("names each failure in words of its own", () => {
     for (const [code, key] of [["lobes_too_big", "lobes.too_big"], ["model_unavailable", "lobes.download_failed"], ["lobes_memory", "lobes.failed"]] as const)
       expect(panel({ ai: { phase: "failed", code } })).toContain(t(key));

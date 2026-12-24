@@ -9,13 +9,6 @@ interface Options {
   spawn?: () => Worker;
 }
 
-/**
- * A terminated worker's memory, the graphics process's included, comes back only after a moment (measured: about two
- * seconds). Drawing a large scan again before that loses the 3D context. Small scans have the room to spare.
- */
-const LARGE_PLANES = 64_000_000;
-const SETTLE_MS = 2500;
-
 const newWorker = () => new Worker(new URL("./lobes.worker.ts", import.meta.url), { type: "module" });
 
 /** WebGPU with 16 bit floats, and the JSPI build of the runtime. Anything less would take minutes on the CPU. */
@@ -48,12 +41,7 @@ export function findLobes(planes: ArrayBuffer, { on, beforeRun, signal, spawn = 
       worker.onmessage = ({ data }: MessageEvent<WorkerResponse>) => {
         if (ended) return;
         if (data.type === "progress") on(data.progress);
-        else if (data.type === "done") {
-          worker.terminate();
-          const answer = () => end(() => resolve(data.labels));
-          if (planes.byteLength > LARGE_PLANES) setTimeout(answer, SETTLE_MS);
-          else answer();
-        }
+        else if (data.type === "done") end(() => resolve(data.labels));
         else if (data.type === "error") failed(data.code);
         else
           beforeRun().then(

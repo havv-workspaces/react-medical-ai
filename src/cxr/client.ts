@@ -35,6 +35,8 @@ export function createCxrClient(spawn: () => Worker, options: { forceWasm?: bool
   let worker: Worker | null = null;
   let current: Job | null = null;
   let jobs = 0;
+  /** The graphics card was given away: nothing is warmed until a film needs the model. */
+  let released = false;
 
   const settle = (id: number): Job | null => {
     if (current?.id !== id) return null;
@@ -70,6 +72,7 @@ export function createCxrClient(spawn: () => Worker, options: { forceWasm?: bool
 
   return {
     analyse(file: File, onProgress: (p: CxrProgress) => void, { derived = false }: { derived?: boolean } = {}): Promise<CxrResult> {
+      released = false;
       current?.reject(new DOMException("superseded by a newer file", "AbortError"));
       const id = ++jobs;
       return new Promise((resolve, reject) => {
@@ -90,6 +93,7 @@ export function createCxrClient(spawn: () => Worker, options: { forceWasm?: bool
     },
     /** Gets the model ready while the visitor still reads the question; says nothing either way. */
     warm(): void {
+      if (released) return;
       try {
         worker ??= start();
         const request: WarmRequest = { type: "warm", forceWasm: options.forceWasm ?? false };
@@ -100,6 +104,7 @@ export function createCxrClient(spawn: () => Worker, options: { forceWasm?: bool
     },
     /** Gives the worker's graphics memory back, for another model; a film being scored keeps its worker. */
     release(): void {
+      released = true;
       if (!current) stop();
     },
     dispose() {

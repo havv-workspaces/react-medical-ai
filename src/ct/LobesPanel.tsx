@@ -2,6 +2,7 @@
 import { Button } from "@workspaces/shared";
 import { TriangleAlert } from "lucide-react";
 import type { Translate } from "../i18n";
+import type { LobesError } from "../lobes/types";
 import type { Ai } from "./state";
 import { PARTS } from "./view";
 
@@ -26,6 +27,15 @@ export function LobesPanel({ t, ai, parts, phone, supported, onFind, onCancel, o
       <span>{text}</span>
     </p>
   );
+  const failure = (code: LobesError) => (code === "lobes_too_big" ? "lobes.too_big" : code === "lobes_unsupported" ? "lobes.unsupported" : code.startsWith("model_") ? "lobes.download_failed" : "lobes.failed");
+  /** What a screen reader hears, from one region that is always there: every tenth of the progress, and the end. */
+  const news = () => {
+    if (phone || !supported) return "";
+    if (ai.phase === "busy") return t(`lobes.${ai.progress.stage}`, { percent: Math.floor(percent / 10) * 10 });
+    if (ai.phase === "done") return t("lobes.found");
+    if (ai.phase === "nolungs") return t("lobes.nolungs");
+    return ai.phase === "failed" ? t(failure(ai.code)) : "";
+  };
   const body = () => {
     if (phone) return <p className="ct-note">{t("lobes.phone")}</p>;
     if (!supported)
@@ -52,10 +62,6 @@ export function LobesPanel({ t, ai, parts, phone, supported, onFind, onCancel, o
             <div className="bar" aria-hidden="true">
               <span style={{ width: `${percent}%` }} />
             </div>
-            {/* for screen readers: every tenth is enough */}
-            <p className="sr-only" role="status">
-              {t(`lobes.${ai.progress.stage}`, { percent: Math.floor(percent / 10) * 10 })}
-            </p>
             <Button onClick={onCancel}>{t("ct.cancel")}</Button>
           </>
         );
@@ -79,12 +85,11 @@ export function LobesPanel({ t, ai, parts, phone, supported, onFind, onCancel, o
       case "nolungs":
         return warn(t("lobes.nolungs"));
       case "failed": {
-        const key = ai.code === "lobes_too_big" ? "lobes.too_big" : ai.code === "lobes_unsupported" ? "lobes.unsupported" : ai.code.startsWith("model_") ? "lobes.download_failed" : "lobes.failed";
         // trying again cannot make a scan smaller or a graphics card newer
         const again = ai.code !== "lobes_too_big" && ai.code !== "lobes_unsupported";
         return (
           <>
-            {warn(t(key))}
+            {warn(t(failure(ai.code)))}
             {again && <Button onClick={onFind}>{t("retry")}</Button>}
           </>
         );
@@ -95,6 +100,9 @@ export function LobesPanel({ t, ai, parts, phone, supported, onFind, onCancel, o
     <div className="ct-group ct-ai">
       <h3>{t("lobes.title")}</h3>
       {body()}
+      <p className="sr-only" role="status">
+        {news()}
+      </p>
     </div>
   );
 }

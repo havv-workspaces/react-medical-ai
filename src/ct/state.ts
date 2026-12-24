@@ -29,7 +29,13 @@ export function startControls(volume: Volume, narrow: boolean): Controls {
 /** The lobe search on the scan shown. */
 export type Ai = { phase: "off" } | { phase: "busy"; progress: LobesProgress } | { phase: "done"; labels: Labels } | { phase: "nolungs" } | { phase: "failed"; code: LobesError };
 
-type Shown = { volume: Volume; sample?: Sample | undefined; controls: Controls; ai: Ai; parts: boolean[] };
+type Shown = { volume: Volume; sample?: Sample | undefined; controls: Controls; ai: Ai; parts: boolean[]; settling: boolean };
+
+/**
+ * A terminated worker's memory, the graphics process's included, comes back only after a moment (measured: about two
+ * seconds). Drawing a large scan again before that loses the 3D context; small scans have the room to spare.
+ */
+const LARGE_PLANES = 64_000_000;
 export type CtState = { job: number } & (
   | { phase: "idle" }
   | { phase: "loading"; step: Step }
@@ -50,6 +56,7 @@ export type CtAction =
   | { type: "set"; patch: Partial<Controls> }
   | { type: "ai"; job: number; ai: Ai }
   | { type: "parts"; parts: boolean[] }
+  | { type: "settled"; job: number }
   | { type: "lost" }
   | { type: "redraw" };
 
@@ -71,17 +78,21 @@ export function reducer(state: CtState, action: CtAction): CtState {
       return state.phase === "lost" ? { ...state, phase: "ready", controls: { ...state.controls, slices: null } } : state;
   }
   if (action.job !== state.job) return state;
+  if (action.type === "settled") return state.phase === "ready" || state.phase === "lost" ? { ...state, settling: false } : state;
   if (action.type === "ai") {
-    if (state.phase !== "ready") return state;
+    // a lost picture keeps the search going: its answer must not be dropped
+    if (state.phase !== "ready" && state.phase !== "lost") return state;
     const { look } = state.controls;
+    const ran = state.ai.phase === "busy" && state.ai.progress.stage === "run";
+    const settling = state.settling || (ran && action.ai.phase !== "busy" && state.volume.planes.byteLength > LARGE_PLANES);
     // found: the lobes are what was asked for; gone: a look that needs them cannot stay
     const next: Look = action.ai.phase === "done" ? "lobes" : look === "lobes" ? "lung" : look;
-    return { ...state, ai: action.ai, controls: { ...state.controls, look: next } };
+    return { ...state, ai: action.ai, settling, controls: { ...state.controls, look: next } };
   }
   if (action.type === "step") return { job: state.job, phase: "loading", step: action.step };
   if (action.type === "choose") return { job: state.job, phase: "choose", series: action.series };
   if (action.type === "failed") return { job: state.job, phase: "error", code: action.code };
-  return { job: state.job, phase: "ready", volume: action.volume, sample: action.sample, controls: startControls(action.volume, action.narrow), ai: { phase: "off" }, parts: PARTS.map(() => true) };
+  return { job: state.job, phase: "ready", volume: action.volume, sample: action.sample, controls: startControls(action.volume, action.narrow), ai: { phase: "off" }, parts: PARTS.map(() => true), settling: false };
 }
 
 /** Trying again only helps when a download, not the scan, was the problem. */

@@ -171,3 +171,17 @@ describe("release", () => {
     await expect(scored).resolves.toMatchObject({ at: "now" });
   });
 });
+
+describe("release and warm", () => {
+  it("warms nothing while the card is given away, until a film asks for it again", async () => {
+    const { cxr, workers } = client();
+    cxr.release();
+    cxr.warm();
+    expect(workers).toHaveLength(0);
+    void cxr.analyse(file(PNG), () => undefined).catch(() => undefined);
+    await tick();
+    expect(workers).toHaveLength(1);
+    cxr.warm();
+    expect(workers[0]!.warms).toHaveLength(1);
+  });
+});
