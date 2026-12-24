@@ -60,11 +60,11 @@ function taps(old: number, next: number) {
   });
 }
 
-export function toModelGrid(planes: ArrayBuffer): Grid {
+/** The planes as RAS reads them, from the header alone. Sizes are x, y, z here. */
+function rasHeader(planes: ArrayBuffer) {
   if (planes.byteLength < DATA_AT) fail("lobes_failed");
   const v = new DataView(planes);
   const dims = [0, 1, 2].map((i) => v.getInt16(42 + 2 * i, true)) as Dims;
-  const count = dims[0] * dims[1] * dims[2];
   if (dims.some((n) => n < 1)) fail("lobes_failed");
   const affine = [0, 1, 2].map((r) => [0, 1, 2, 3].map((c) => v.getFloat32(280 + 16 * r + 4 * c, true)));
   const norm = [0, 1, 2].map((c) => Math.hypot(...affine.map((r) => r[c]!)));
@@ -74,13 +74,7 @@ export function toModelGrid(planes: ArrayBuffer): Grid {
   const flip = axis.map((a, w) => affine[w]![a]! < 0);
   // x, y, z in RAS
   const size = axis.map((a) => dims[a]!);
-  const next = size.map((n, w) => Math.max(1, Math.round((n * norm[axis[w]!]!) / SPACING)));
-  const rs: Dims = [next[2]!, next[1]!, next[0]!];
-  const shape = rs.map((n, i) => Math.max(n, PATCH[i]!)) as Dims;
-  if (shape[0] * shape[1] * shape[2] > MAX_GRID) fail("lobes_too_big");
-  if (planes.byteLength < DATA_AT + 2 * count) fail("lobes_failed");
-
-  const voxels = new Int16Array(planes, DATA_AT, count);
+  const spacing = axis.map((a) => norm[a]!);
   const step = [1, dims[0], dims[0] * dims[1]];
   // the stored index of RAS (0, 0, 0), and the signed step along each RAS axis
   let base = 0;
@@ -89,8 +83,45 @@ export function toModelGrid(planes: ArrayBuffer): Grid {
     base += (dims[a]! - 1) * step[a]!;
     return -step[a]!;
   });
-  const slope = v.getFloat32(112, true) || 1;
-  const inter = v.getFloat32(116, true);
+  // the columns of the RAS planes, and where their first voxel is
+  const columns = axis.map((a, w) => affine.map((r) => r[a]! * (flip[w] ? -1 : 1)));
+  const origin = affine.map((r) => r[3]! + axis.reduce((sum, a, w) => sum + (flip[w] ? r[a]! * (dims[a]! - 1) : 0), 0));
+  const count = dims[0] * dims[1] * dims[2];
+  const voxels = () => {
+    if (planes.byteLength < DATA_AT + 2 * count) fail("lobes_failed");
+    return new Int16Array(planes, DATA_AT, count);
+  };
+  return { size, spacing, base, stride, columns, origin, voxels, slope: v.getFloat32(112, true) || 1, inter: v.getFloat32(116, true) };
+}
+
+export interface RasView {
+  voxels: Int16Array;
+  /** The stored index of RAS (0, 0, 0); `stride`, `size` and `spacing` are z, y, x. */
+  base: number;
+  stride: Dims;
+  size: Dims;
+  spacing: Dims;
+  slope: number;
+  inter: number;
+  /** Three rows: voxel x, y, z of the RAS planes and 1, to millimetres in the world. */
+  affine: number[][];
+}
+
+const zyx = ([x, y, z]: number[]): Dims => [z!, y!, x!];
+
+export function rasView(planes: ArrayBuffer): RasView {
+  const h = rasHeader(planes);
+  const affine = [0, 1, 2].map((r) => [...h.columns.map((c) => c[r]!), h.origin[r]!]);
+  return { voxels: h.voxels(), base: h.base, stride: zyx(h.stride), size: zyx(h.size), spacing: zyx(h.spacing), slope: h.slope, inter: h.inter, affine };
+}
+
+export function toModelGrid(planes: ArrayBuffer): Grid {
+  const { size, spacing, base, stride, columns, origin, voxels: read, slope, inter } = rasHeader(planes);
+  const next = size.map((n, w) => Math.max(1, Math.round((n * spacing[w]!) / SPACING)));
+  const rs: Dims = [next[2]!, next[1]!, next[0]!];
+  const shape = rs.map((n, i) => Math.max(n, PATCH[i]!)) as Dims;
+  if (shape[0] * shape[1] * shape[2] > MAX_GRID) fail("lobes_too_big");
+  const voxels = read();
 
   const [xs, ys, zs] = size.map((n, w) => taps(n, next[w]!));
   const lo = shape.map((n, i) => Math.floor((n - rs[i]!) / 2)) as Dims;
@@ -122,8 +153,6 @@ export function toModelGrid(planes: ArrayBuffer): Grid {
   }
 
   // the columns of the RAS planes, then of the 3 mm grid: voxel 0 sits half a voxel further in
-  const columns = axis.map((a, w) => affine.map((r) => r[a]! * (flip[w] ? -1 : 1)));
-  const origin = affine.map((r) => r[3]! + axis.reduce((sum, a, w) => sum + (flip[w] ? r[a]! * (dims[a]! - 1) : 0), 0));
   const factor = size.map((n, w) => n / next[w]!);
   const grid = [0, 1, 2].map((r) => [
     ...[0, 1, 2].map((w) => columns[w]![r]! * factor[w]!),
@@ -133,7 +162,7 @@ export function toModelGrid(planes: ArrayBuffer): Grid {
 }
 
 /** The labels as a NIfTI-1 file: uint8, an sform, millimetres, no text. */
-function toFile(voxels: (data: Uint8Array) => void, [nz, ny, nx]: Dims, affine: number[][]): ArrayBuffer {
+export function toFile(voxels: (data: Uint8Array) => void, [nz, ny, nx]: Dims, affine: number[][]): ArrayBuffer {
   const buffer = new ArrayBuffer(DATA_AT + nx * ny * nz);
   const v = new DataView(buffer);
   v.setInt32(0, 348, true);
