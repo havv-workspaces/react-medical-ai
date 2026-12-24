@@ -2,7 +2,7 @@
 // the look of the 3D view (a clear chest wall) does not change the greys of the planes.
 import { DRAG_MODE, Niivue, SLICE_TYPE } from "@niivue/niivue";
 import type { Volume } from "./types";
-import { PLANES, layoutFor, lookMap, rangeOf, toFraction, toSlice, type Look, type Plane, type Slices, type View, type Win } from "./view";
+import { PLANES, layoutFor, lookMap, rangeOf, toFraction, toSlice, zoomStep, type Look, type Plane, type Slices, type View, type Win } from "./view";
 
 export interface Scene {
   show(volume: Volume): Promise<void>;
@@ -119,8 +119,17 @@ export async function createScene(host: HTMLElement, on: { slices(s: Slices): vo
     turn = degrees;
     on.turn(degrees);
   };
-  // the wheel would zoom or move the cut behind the sliders' backs; kept from the canvas, it scrolls the page
-  deep.box.addEventListener("wheel", (e) => e.stopPropagation(), { capture: true, signal: listeners.signal });
+  // NiiVue's own wheel would move an active cut behind the slider's back, so it never gets one: the wheel only
+  // zooms here, and neither scrolls nor browser-zooms the page
+  deep.box.addEventListener(
+    "wheel",
+    (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (solid.volumes.length) solid.setScale(zoomStep(solid.scene.volScaleMultiplier, e));
+    },
+    { capture: true, passive: false, signal: listeners.signal },
+  );
 
   const paintWindow = () => {
     const image = planes.volumes[0];
@@ -162,6 +171,7 @@ export async function createScene(host: HTMLElement, on: { slices(s: Slices): vo
         await nv.loadFromArrayBuffer(buffer, "volume.nii");
       }
       solid.setClipPlaneColor([0, 0, 0, 0]);
+      solid.setScale(1);
       const n = counts();
       planes.scene.crosshairPos = PLANES.map((p) => toFraction(Math.ceil(n[p] / 2), n[p])) as unknown as typeof planes.scene.crosshairPos;
       paintWindow();
@@ -237,6 +247,7 @@ export async function createScene(host: HTMLElement, on: { slices(s: Slices): vo
         }
         return n ? [x / n / w, y / n / h] : null;
       },
+      scale: (): number => solid.scene.volScaleMultiplier,
       lose() {
         planes.gl.getExtension("WEBGL_lose_context")?.loseContext();
       },

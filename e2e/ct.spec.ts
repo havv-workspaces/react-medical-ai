@@ -8,7 +8,7 @@ import { choose, chooseDicom, dicom, drop, scan, synthetic } from "./fixtures";
 // the 3D view needs a real GPU path, not the software one
 test.use({ launchOptions: { args: ["--enable-gpu", "--use-angle=d3d11"] } });
 
-type Hooks = { valueAt(mm: number[]): number; brightest(): [number, number] | null; lose(): void };
+type Hooks = { valueAt(mm: number[]): number; brightest(): [number, number] | null; scale(): number; lose(): void };
 const RIGHT = [64, 64, 36]; // the block: the patient's right, front, top
 const LEFT = [-64, 64, 36];
 
@@ -81,6 +81,40 @@ test.describe("on a computer", () => {
     }, [...png]);
     expect(x).toBeLessThan(0.45);
     expect(y).toBeLessThan(0.45);
+  });
+
+  test("the wheel over the 3D view zooms the picture, and nothing else", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 500 }); // short, so that the page can scroll
+    await openFile(page, "chest.zip");
+    await shown(page);
+    await page.getByRole("button", { name: "3D", exact: true }).click();
+    await page.getByRole("button", { name: "Xương" }).last().click();
+    const scale = () => page.evaluate(() => (window as unknown as { __ct: Hooks }).__ct.scale());
+    const sliders = () => page.getByRole("slider").evaluateAll((all) => all.map((s) => (s as HTMLInputElement).value));
+    const canvas = page.locator(".ct-solid canvas");
+    await canvas.scrollIntoViewIfNeeded();
+    await page.waitForTimeout(500);
+    const before = { sliders: await sliders(), picture: await canvas.screenshot() };
+    await canvas.hover();
+    await page.mouse.wheel(0, -100);
+    await expect.poll(scale).toBeGreaterThan(1.05);
+    await page.waitForTimeout(500);
+    expect((await canvas.screenshot()).equals(before.picture)).toBe(false);
+    expect(await sliders()).toEqual(before.sliders);
+    // NiiVue's own wheel would move an active cut
+    await slider(page, "Cắt").fill("30");
+    await canvas.scrollIntoViewIfNeeded();
+    await canvas.hover();
+    const cut = { sliders: await sliders(), scrolled: await page.evaluate(() => scrollY) };
+    for (let i = 0; i < 20; i++) await page.mouse.wheel(0, -100);
+    await expect.poll(scale).toBe(4);
+    await page.waitForTimeout(500);
+    expect(await sliders()).toEqual(cut.sliders);
+    expect(await page.evaluate(() => scrollY)).toBe(cut.scrolled);
+    // another scan starts unzoomed
+    await openFile(page, "chest.nii.gz");
+    await shown(page);
+    await expect.poll(scale).toBe(1);
   });
 
   test("so are a DICOM folder and a NIfTI file", async ({ page }) => {

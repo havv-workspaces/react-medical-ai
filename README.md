@@ -17,7 +17,8 @@ been evaluated by us on an outside test set. A score is not the probability of d
 
 ## CT and MRI
 
-The "CT, MRI" section shows three planes and a 3D view. No AI, and nothing is interpreted.
+The "CT, MRI" section shows three planes and a 3D view (drag to turn it, wheel or pinch on a trackpad to zoom).
+No AI, and nothing is interpreted.
 
 - Opens: a DICOM folder, a ZIP of one, or a NIfTI file (`.nii`, `.nii.gz`). CT and MRI only; several series are
   offered to choose from, by kind and size (no tag text is shown).

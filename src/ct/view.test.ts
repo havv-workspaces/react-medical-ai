@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { layoutFor, lookMap, rangeOf, toFraction, toSlice, WINDOWS, type Look } from "./view";
+import { layoutFor, lookMap, rangeOf, toFraction, toSlice, WINDOWS, zoomStep, type Look } from "./view";
 
 const ANY = { level: 185, width: 370 };
 /** Alpha and colour of a value, read off a map the way a lookup table is. */
@@ -74,5 +74,28 @@ describe("lookMap", () => {
     expect(tiny.min).toBeGreaterThan(0);
     expect(at("surface", 40).a).toBeCloseTo(0, 0);
     expect(at("surface", 703).a).toBe(220);
+  });
+});
+
+describe("the wheel over the 3D view", () => {
+  const wheel = (deltaY: number, deltaMode = 0, ctrlKey = false) => ({ deltaY, deltaMode, ctrlKey });
+
+  it("zooms in upwards and back out downwards, by a tenth or so a notch", () => {
+    const closer = zoomStep(1, wheel(-100));
+    expect(closer).toBeCloseTo(1.1, 2);
+    expect(zoomStep(closer, wheel(100))).toBeCloseTo(1, 6);
+  });
+
+  it("counts lines and a pinch for what they are", () => {
+    expect(zoomStep(1, wheel(-3, 1))).toBeCloseTo(1.1, 2);
+    expect(zoomStep(1, wheel(-10, 0, true))).toBeCloseTo(1.1, 2);
+    expect(zoomStep(1, wheel(-2))).toBeLessThan(1.01);
+  });
+
+  it("jumps no further than two notches at once, and stays between half and four times", () => {
+    expect(zoomStep(1, wheel(-1, 2))).toBeCloseTo(1.21, 2);
+    expect(zoomStep(1, wheel(-100, 0, true))).toBeCloseTo(1.21, 2);
+    expect(zoomStep(4, wheel(-100))).toBe(4);
+    expect(zoomStep(0.5, wheel(100))).toBe(0.5);
   });
 });

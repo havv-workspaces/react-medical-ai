@@ -17,6 +17,15 @@ export const rangeOf = (w: Win): [number, number] => [w.level - w.width / 2, w.l
 export const toFraction = (slice: number, count: number): number => (slice - 0.5) / count;
 export const toSlice = (fraction: number, count: number): number => Math.min(count, Math.max(1, Math.floor(fraction * count) + 1));
 
+/** The size of the 3D picture after a turn of the wheel; 1 is as first shown. */
+export function zoomStep(scale: number, wheel: { deltaY: number; deltaMode: number; ctrlKey: boolean }): number {
+  // in pixels, whatever the unit; a trackpad pinch arrives as ctrl+wheel with deltas about a tenth of a scroll's
+  const pixels = wheel.deltaY * ([1, 33, 800][wheel.deltaMode] ?? 1) * (wheel.ctrlKey ? 10 : 1);
+  // a notch of 100 is a tenth; no one event counts for more than two
+  const step = Math.exp(-Math.min(200, Math.max(-200, pixels)) / 1050);
+  return Math.min(4, Math.max(0.5, scale * step));
+}
+
 const SLICE_TYPES = { axial: 0, coronal: 1, sagittal: 2 } as const;
 type Tile = { sliceType: 0 | 1 | 2; position: [number, number, number, number] };
 
