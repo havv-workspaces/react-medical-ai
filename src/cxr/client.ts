@@ -42,6 +42,8 @@ export function createCxrClient(spawn: () => Worker, options: { forceWasm?: bool
     if (current?.id !== id) return null;
     const job = current;
     current = null;
+    // the card was asked for while this film was being scored: give it up now
+    if (released) stop();
     return job;
   };
   const stop = () => {
@@ -90,6 +92,10 @@ export function createCxrClient(spawn: () => Worker, options: { forceWasm?: bool
           }
         });
       });
+    },
+    /** The other model is done with the graphics card. */
+    reclaim(): void {
+      released = false;
     },
     /** Gets the model ready while the visitor still reads the question; says nothing either way. */
     warm(): void {

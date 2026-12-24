@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Translate } from "../i18n";
 import type { Labels } from "../lobes/grid";
 import "./ct.css";
-import { createScene, type Scene } from "./scene";
+import { createScene, type Camera, type Scene } from "./scene";
 import type { Volume } from "./types";
 import { PLANES, type Look, type Slices, type View, type Win } from "./view";
 
@@ -27,6 +27,9 @@ interface Props {
   onLost(): void;
 }
 
+/** Zoom and tilt of each scan: the stage is closed while the lobe model runs, and must come back as it was left. */
+const cameras = new WeakMap<Volume, Camera>();
+
 /** The picture. It is hidden from assistive technology: the controls beside it reach everything it does. */
 export function CtStage({ t, volume, view, win, look, turn, cut, slices, labels, parts, onLabelsFailed, onSlices, onTurn, onLost }: Props) {
   const host = useRef<HTMLDivElement>(null);
@@ -40,10 +43,14 @@ export function CtStage({ t, volume, view, win, look, turn, cut, slices, labels,
   useEffect(() => {
     let over = false;
     let made: Scene | null = null;
+    const saved = cameras.get(volume);
+    // nothing is noted until the scan is up: loading it resets the camera
+    let up = false;
     const begin = async () => {
       const next = await createScene(host.current!, {
         slices: (s) => over || out.current.onSlices(s),
         turn: (degrees) => over || out.current.onTurn(degrees),
+        camera: (c) => void (up && !over && cameras.set(volume, c)),
         lost: () => over || out.current.onLost(),
       });
       if (over) return next.dispose();
@@ -56,6 +63,8 @@ export function CtStage({ t, volume, view, win, look, turn, cut, slices, labels,
       next.setCut(s.cut);
       await next.show(volume);
       if (over) return;
+      if (saved) next.setCamera(saved);
+      up = true;
       // a scene made again (after the lobe search) goes back to the slices it left
       if (s.slices) for (const p of PLANES) next.setSlice(p, s.slices[p].slice);
       setScene(next);

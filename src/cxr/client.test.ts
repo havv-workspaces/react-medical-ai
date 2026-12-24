@@ -172,6 +172,26 @@ describe("release", () => {
   });
 });
 
+describe("reclaim", () => {
+  it("lets the model be warmed again once the other one is done with the card", () => {
+    const { cxr, workers } = client();
+    cxr.release();
+    cxr.reclaim();
+    cxr.warm();
+    expect(workers[0]!.warms).toHaveLength(1);
+  });
+
+  it("is not needed to free a worker that was scoring when the card was asked for", async () => {
+    const { cxr, workers } = client();
+    const scored = cxr.analyse(file(PNG), () => undefined);
+    await tick();
+    cxr.release();
+    workers[0]!.answer({ id: workers[0]!.sent[0]!.id, type: "done", result: result("now") });
+    await expect(scored).resolves.toMatchObject({ at: "now" });
+    expect(workers[0]!.terminated).toBe(true);
+  });
+});
+
 describe("release and warm", () => {
   it("warms nothing while the card is given away, until a film asks for it again", async () => {
     const { cxr, workers } = client();

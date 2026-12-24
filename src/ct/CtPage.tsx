@@ -17,7 +17,7 @@ import { createCtLoader } from "./load";
 import type { Sample } from "./samples";
 import { max3dTexture } from "./scene";
 import { SeriesPicker } from "./SeriesPicker";
-import { initialCt, reducer } from "./state";
+import { initialCt, reducer, type Ai } from "./state";
 import { CT_ERROR_CODES, PLANES_COMPUTER, SMALL, type CtErrorCode, type Limits, type SeriesChoice, type Step, type Volume } from "./types";
 
 function useMedia(query: string): boolean {
@@ -41,9 +41,11 @@ interface Props {
   onViewing(viewing: boolean): void;
   /** The lobe model is about to take the graphics card: whoever else holds it lets go. */
   onNeedGpu(): void;
+  /** The lobe search is over, however it ended. */
+  onGpuFree(): void;
 }
 
-export default function CtPage({ t, lang, onViewing, onNeedGpu }: Props) {
+export default function CtPage({ t, lang, onViewing, onNeedGpu, onGpuFree }: Props) {
   /** A touch device opens the samples only: no files of the visitor's own. */
   const phone = useMedia("(pointer: coarse)");
   const narrow = useMedia("(max-width: 799px)");
@@ -206,6 +208,12 @@ export default function CtPage({ t, lang, onViewing, onNeedGpu }: Props) {
     };
     keepFocus();
     on({ stage: "download", fraction: 0 });
+    const ended = (ai: Ai) => {
+      if (controller.signal.aborted) return;
+      // Cancel goes away with the run: a keyboard on it stays in the viewer
+      if (document.activeElement?.closest(".ct-ai")) stage.current?.focus({ preventScroll: true });
+      dispatch({ type: "ai", job, ai });
+    };
     findLobes(volume.planes, {
       on,
       signal: controller.signal,
@@ -215,10 +223,12 @@ export default function CtPage({ t, lang, onViewing, onNeedGpu }: Props) {
         on({ stage: "run", fraction: 0 });
         await new Promise((done) => setTimeout(done, 100));
       },
-    }).then(
-      (labels) => controller.signal.aborted || dispatch({ type: "ai", job, ai: labels ? { phase: "done", labels } : { phase: "nolungs" } }),
-      (e: unknown) => controller.signal.aborted || dispatch({ type: "ai", job, ai: { phase: "failed", code: codeOf(e) } }),
-    );
+    })
+      .then(
+        (labels) => ended(labels ? { phase: "done", labels } : { phase: "nolungs" }),
+        (e: unknown) => ended({ phase: "failed", code: codeOf(e) }),
+      )
+      .finally(onGpuFree);
   }
   const stopSearch = () => {
     keepFocus();

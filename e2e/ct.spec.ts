@@ -8,7 +8,7 @@ import { choose, chooseDicom, dicom, drop, scan, synthetic } from "./fixtures";
 // the 3D view needs a real GPU path, not the software one
 test.use({ launchOptions: { args: ["--enable-gpu", "--use-angle=d3d11"] } });
 
-type Hooks = { valueAt(mm: number[]): number; brightest(): [number, number] | null; scale(): number; lose(): void };
+type Hooks = { valueAt(mm: number[]): number; brightest(): [number, number] | null; scale(): number; elevation(): number; lose(): void };
 type LabelScene = { setLabels(labels: { planes: Uint8Array; full: number[]; solid: ArrayBuffer } | null): Promise<void>; setParts(on: boolean[]): void };
 type LabelHooks = { scene(): LabelScene; size(): number[]; drawn(): boolean };
 const RIGHT = [64, 64, 36]; // the block: the patient's right, front, top
@@ -244,6 +244,30 @@ test.describe("on a computer", () => {
     await page.getByRole("button", { name: "Vẽ lại" }).click();
     await shown(page);
     expect(await value(page, RIGHT)).toBeCloseTo(1000, 0);
+  });
+
+  test("a picture drawn again keeps its zoom and tilt", async ({ page }) => {
+    await openFile(page, "chest.zip");
+    await shown(page);
+    await page.getByRole("button", { name: "3D", exact: true }).click();
+    const camera = () => page.evaluate(() => { const ct = (window as unknown as { __ct?: Hooks }).__ct; return ct ? [ct.scale(), ct.elevation()] : null; });
+    const canvas = page.locator(".ct-solid canvas");
+    await canvas.hover();
+    await page.mouse.wheel(0, -200);
+    await page.mouse.down();
+    await page.mouse.move(0, 0, { steps: 5 });
+    await page.mouse.up();
+    const before = (await camera())!;
+    expect(before[0]).toBeGreaterThan(1.05);
+    expect(Math.abs(before[1]!)).toBeGreaterThan(5);
+    await page.evaluate(() => (window as unknown as { __ct: Hooks }).__ct.lose());
+    await page.getByRole("button", { name: "Vẽ lại" }).click();
+    await shown(page);
+    await expect.poll(camera).toEqual(before);
+    // another scan starts whole and upright
+    await openFile(page, "chest.nii.gz");
+    await shown(page);
+    await expect.poll(camera).toEqual([1, 0]);
   });
 
   test("keyboard: focus goes to the picture and the arrows move a slice", async ({ page }) => {
@@ -532,7 +556,10 @@ test.describe("finding the lobes", () => {
     await openFile(page, "chest.zip");
     await shown(page);
     await find(page).click();
+    // the button the keyboard is on goes away with the run: the keyboard stays in the viewer
+    await page.getByRole("button", { name: "Huỷ" }).focus();
     await expect(page.locator(".ct-ai .ct-warn")).toContainText("Không tìm thấy phổi trong ảnh này.", { timeout: 45_000 });
+    expect(await page.evaluate(() => document.activeElement === document.body)).toBe(false);
     await expect(host(page)).toBeVisible();
     await expect(parts(page)).toHaveCount(0);
   });

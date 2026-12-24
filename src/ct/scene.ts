@@ -5,6 +5,12 @@ import type { Labels } from "../lobes/grid";
 import type { Volume } from "./types";
 import { PARTS, PLANES, layoutFor, lookMap, partsMap, rangeOf, toFraction, toSlice, zoomStep, type Look, type Plane, type Slices, type View, type Win } from "./view";
 
+/** How close the 3D picture is, and how far above or below it is seen from. */
+export interface Camera {
+  zoom: number;
+  tilt: number;
+}
+
 export interface Scene {
   show(volume: Volume): Promise<void>;
   setView(v: View): void;
@@ -13,6 +19,8 @@ export interface Scene {
   setSlice(p: Plane, slice: number): void;
   /** 0..359, 0 is from the front; a new value also sets the picture upright. */
   setTurn(degrees: number): void;
+  /** What the wheel and a drag left, for a scene made again. */
+  setCamera(camera: Camera): void;
   /** 0 is whole, up to 90 cut away from the front. */
   setCut(percent: number): void;
   /** Draws the lobes on the planes and makes them available as the 3D look "lobes"; null takes them away. */
@@ -32,7 +40,7 @@ export function max3dTexture(): number | null {
   return max;
 }
 
-export async function createScene(host: HTMLElement, on: { slices(s: Slices): void; turn(degrees: number): void; lost(): void }): Promise<Scene> {
+export async function createScene(host: HTMLElement, on: { slices(s: Slices): void; turn(degrees: number): void; camera(camera: Camera): void; lost(): void }): Promise<Scene> {
   const listeners = new AbortController();
   const boxes: HTMLElement[] = [];
   const viewers: Niivue[] = [];
@@ -101,6 +109,7 @@ export async function createScene(host: HTMLElement, on: { slices(s: Slices): vo
   let win: Win = { level: 0, width: 1 };
   let look: Look = "lung";
   let turn = 0;
+  let tilt = 0;
   let cut = 0;
   let parts: readonly boolean[] = PARTS.map(() => true);
   /** The 3D view's two possible volumes: the body, and the lobes on their own small grid. */
@@ -123,7 +132,10 @@ export async function createScene(host: HTMLElement, on: { slices(s: Slices): vo
   };
   planes.onLocationChange = moved;
   // a drag turns the 3D picture: the slider follows
-  solid.onAzimuthElevationChange = (azimuth) => {
+  const seen = () => on.camera({ zoom: solid.scene.volScaleMultiplier, tilt });
+  solid.onAzimuthElevationChange = (azimuth, elevation) => {
+    tilt = elevation;
+    seen();
     const degrees = (((Math.round(azimuth) - 180) % 360) + 360) % 360;
     if (degrees === turn) return;
     turn = degrees;
@@ -136,7 +148,9 @@ export async function createScene(host: HTMLElement, on: { slices(s: Slices): vo
     (e) => {
       e.preventDefault();
       e.stopPropagation();
-      if (solid.volumes.length) solid.setScale(zoomStep(solid.scene.volScaleMultiplier, e));
+      if (!solid.volumes.length) return;
+      solid.setScale(zoomStep(solid.scene.volScaleMultiplier, e));
+      seen();
     },
     { capture: true, passive: false, signal: listeners.signal },
   );
@@ -176,7 +190,7 @@ export async function createScene(host: HTMLElement, on: { slices(s: Slices): vo
     planes.drawScene();
   };
   const paintTurn = () => {
-    if (solid.volumes.length) solid.setRenderAzimuthElevation((180 + turn) % 360, 0);
+    if (solid.volumes.length) solid.setRenderAzimuthElevation((180 + turn) % 360, tilt);
   };
   const paintCut = () => {
     if (solid.volumes.length) solid.setClipPlane(cut > 0 ? [0.5 - cut / 100, 180, 0] : [2, 180, 0]);
@@ -202,6 +216,7 @@ export async function createScene(host: HTMLElement, on: { slices(s: Slices): vo
       if (planes.drawBitmap) planes.closeDrawing();
       solid.setClipPlaneColor([0, 0, 0, 0]);
       solid.setScale(1);
+      tilt = 0;
       const n = counts();
       planes.scene.crosshairPos = PLANES.map((p) => toFraction(Math.ceil(n[p] / 2), n[p])) as unknown as typeof planes.scene.crosshairPos;
       paintWindow();
@@ -236,6 +251,13 @@ export async function createScene(host: HTMLElement, on: { slices(s: Slices): vo
     setTurn(degrees) {
       if (degrees === turn) return;
       turn = degrees;
+      tilt = 0;
+      paintTurn();
+    },
+    setCamera(camera) {
+      if (!solid.volumes.length) return;
+      tilt = camera.tilt;
+      solid.setScale(camera.zoom);
       paintTurn();
     },
     setCut(percent) {
@@ -308,6 +330,7 @@ export async function createScene(host: HTMLElement, on: { slices(s: Slices): vo
         return n ? [x / n / w, y / n / h] : null;
       },
       scale: (): number => solid.scene.volScaleMultiplier,
+      elevation: (): number => solid.scene.renderElevation,
       scene: (): Scene => scene,
       size: (): number[] => Object.values(counts()),
       drawn: (): boolean => !!planes.drawBitmap,
