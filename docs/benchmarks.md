@@ -53,3 +53,35 @@ its level after the first scan. A phone or a laptop with shared graphics memory 
 Code of the section, fetched when it is first opened (bytes, gzip -9): page with NiiVue 906,939 (333,333), worker
 137,134 (59,621), dcm2niix worker 56,860 (19,262) and wasm 932,305 (345,221); zstd, blosc and lz4 only if a file
 needs them.
+
+## Lung lobes and trachea (2026-12-24)
+
+Same machine, Microsoft Edge with a window, `pnpm build` + `pnpm preview`, one scan at a time under a 3 GB memory cap.
+**Not measured on a laptop, on integrated graphics or without `shader-f16`.**
+
+| Scan | Button to picture | Peak memory of the run |
+|---|---|---|
+| Sample s1100 (231x231x286) | 7.4 s | 2.61 GB |
+| Sample LIDC (256x256x133) | 6.7 s | 2.50 GB |
+| AeroPath, NIfTI (512x512x241) | 8.5 s | 2.73 GB |
+| 512x512x300 (the most the viewer shows) | 8.8 s | 2.95 GB |
+
+The time includes reading the model from the server on the same machine and, on the two large scans, 2.5 s in which the
+viewer stays closed: without that wait the browser dropped the 3D context when the viewer was drawn again. The largest
+scan has no room left under the cap (measured up to 3.03 GB in other runs); a browser short of memory drops the picture,
+and "draw again" brings it back with the lobes.
+
+Dice against the dataset's own labels, the app's own resampling and WebGPU model, four CTs (they may be in the model's
+training set):
+
+| Case | LUL | LLL | RUL | RML | RLL | Trachea |
+|---|---|---|---|---|---|---|
+| s0459 | 0.972 | 0.952 | 0.974 | 0.954 | 0.975 | 0.906 |
+| s0994 | 0.965 | 0.953 | 0.965 | 0.949 | 0.951 | 0.868 |
+| s1240 | 0.972 | 0.967 | 0.976 | 0.956 | 0.971 | 0.889 |
+| s1323 | 0.968 | 0.960 | 0.964 | 0.940 | 0.962 | 0.879 |
+
+Code fetched only when the button is pressed: the lobe worker (11 kB), the ONNX Runtime JSPI build and the model.
+The whole browser test of the CT section does not fit under 3 GB in one browser: run it as
+`--grep lobes` and `--grep-invert lobes`.
+

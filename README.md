@@ -18,7 +18,17 @@ been evaluated by us on an outside test set. A score is not the probability of d
 ## CT and MRI
 
 The "CT, MRI" section shows three planes and a 3D view (drag to turn it, wheel or pinch on a trackpad to zoom).
-No AI, and nothing is interpreted.
+Nothing is interpreted.
+
+On a computer, one button on a CT finds the five lung lobes and the trachea and draws them on the planes and in 3D, with
+a switch for each. It is the only AI of the section and runs only when asked:
+
+- TotalSegmentator v2, 3 mm (Apache-2.0), 33.5 MB, downloaded on the first use; it runs in the browser on WebGPU with
+  16-bit floats and JSPI (Chromium). Elsewhere, and on phones and tablets, the button is not offered.
+- The viewer is closed while it runs, to make room in memory, and drawn again when it ends.
+- It can be wrong, above all in diseased lungs; a mask is not a finding. Measured by us on four CTs of the
+  TotalSegmentator dataset only (see [docs/benchmarks.md](docs/benchmarks.md)); not an outside evaluation.
+- It does not draw the airway tree.
 
 - Opens: a DICOM folder, a ZIP of one, or a NIfTI file (`.nii`, `.nii.gz`). CT and MRI only; several series are
   offered to choose from, by kind and size (no tag text is shown).
@@ -45,6 +55,7 @@ wasm-pack build crates/film-wasm --target web --release
 # in python/apps/medical-ai/training
 uv run python -m cxr.export
 uv run python -m cxr.golden
+uv run python -m lobes.export   # the lung lobe model; downloads 135 MB of weights once
 # the two sample CTs; where their source files come from: the Python repo's README
 cd .. && uv run python samples/make.py <samples folder> out/samples
 # here (SKIP_MODELS=1 builds without the model and the sample CTs)
