@@ -4,6 +4,7 @@ import { Button } from "@workspaces/shared";
 import { ImageUp, Monitor, RotateCcw, TriangleAlert } from "lucide-react";
 import { useEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from "react";
 import type { Lang, Translate } from "../i18n";
+import { findAirway } from "../airway/client";
 import { findLobes, lobesSupported } from "../lobes/client";
 import { codeOf } from "../lobes/run";
 import type { LobesProgress } from "../lobes/types";
@@ -237,6 +238,12 @@ export default function CtPage({ t, lang, onViewing, onNeedGpu, onGpuFree }: Pro
   };
   const ai = state.phase === "ready" ? state.ai : null;
   const running = ai?.phase === "busy" && ai.progress.stage === "run";
+  // the e2e build only: the airway search has no button yet, so a test calls it with what the page holds
+  useEffect(() => {
+    if (import.meta.env.MODE !== "e2e" || !volume || ai?.phase !== "done") return;
+    (window as { __airway?: unknown }).__airway = { find: findAirway, planes: volume.planes, labels: ai.labels };
+    return () => void delete (window as { __airway?: unknown }).__airway;
+  }, [volume, ai]);
   const settling = state.phase === "ready" ? state.settling : 0;
   useEffect(() => {
     if (!settling) return;
