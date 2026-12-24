@@ -14,7 +14,7 @@ import type { Sample } from "./samples";
 import { max3dTexture } from "./scene";
 import { SeriesPicker } from "./SeriesPicker";
 import { initialCt, reducer } from "./state";
-import { CT_ERROR_CODES, PLANES_COMPUTER, SMALL, type Limits, type SeriesChoice, type Step, type Volume } from "./types";
+import { CT_ERROR_CODES, PLANES_COMPUTER, SMALL, type CtErrorCode, type Limits, type SeriesChoice, type Step, type Volume } from "./types";
 
 function useMedia(query: string): boolean {
   return useSyncExternalStore(
@@ -48,6 +48,8 @@ export default function CtPage({ t, lang, onViewing }: Props) {
   /** The last thing asked for, to try again. */
   const again = useRef<() => void>(() => undefined);
   const stage = useRef<HTMLDivElement>(null);
+  /** The DICOM reader was already tried again once. */
+  const retried = useRef(false);
   const [dragging, setDragging] = useState(false);
   // leaving the section ends the work in hand, a folder still being walked included
   useEffect(
@@ -86,6 +88,14 @@ export default function CtPage({ t, lang, onViewing }: Props) {
       () => openSample(sample),
       async (limits, on) => ({ type: "volume", volume: await loader.sample(phone ? sample.asset.phone : sample.asset.computer, limits, on), sample }),
     );
+  const retry = (code: CtErrorCode) => {
+    // its workers are files with the build's names: after a deploy they are gone, and only a reload finds the new
+    if (code === "ct_reader_unavailable") {
+      if (retried.current) return location.reload();
+      retried.current = true;
+    }
+    again.current();
+  };
   const reset = () => {
     loader.cancel();
     dispatch({ type: "reset", job: ++jobs.current });
@@ -177,7 +187,7 @@ export default function CtPage({ t, lang, onViewing }: Props) {
             </div>
           )}
           {state.phase === "choose" && <SeriesPicker t={t} series={state.series} onPick={pick} onCancel={reset} />}
-          {state.phase === "error" && <CtFail t={t} code={state.code} onRetry={() => again.current()} onAnother={reset} />}
+          {state.phase === "error" && <CtFail t={t} code={state.code} onRetry={() => retry(state.code)} onAnother={reset} />}
           {state.phase === "lost" && (
             <div className="fail">
               <p role="alert">

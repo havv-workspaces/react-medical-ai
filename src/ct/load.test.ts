@@ -147,6 +147,14 @@ describe("open: DICOM series", () => {
   });
 });
 
+describe("memory", () => {
+  it("lets the files go once their volume is made", async () => {
+    const l = loader();
+    await l.open([file("x")]);
+    await code(l.ct.pick("7", LIMITS, l.on), "ct_no_images");
+  });
+});
+
 describe("harmless log lines", () => {
   it("do not claim that slices are missing", async () => {
     const log = ["Missing transfer syntax: assuming default (1.2.840.10008.1.2)", "DICOM preamble and prefix missing: this is not a valid DICOM image.", "Missing GE protocol data block (0025,101B)"];

@@ -411,7 +411,8 @@
 
 @media (max-width: 799px) {
   .stage:has(~ .confirm) {
-    --stage-h: min(calc(36dvh - 64px), 340px);
+    /* a floor for a phone on its side: the film must be large enough to judge */
+    --stage-h: clamp(170px, calc(36dvh - 64px), 340px);
   }
 
   .confirm h2 {

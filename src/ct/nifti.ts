@@ -196,12 +196,15 @@ function morph(mask: Uint8Array, [nx, ny, nz]: Dims, grow: boolean): Uint8Array<
   return out;
 }
 
-/** The largest 6-connected part of the mask. */
+/** A part this large beside the largest is kept; what is left of a table after opening is far smaller. */
+const LIKE_SIZE = 0.3;
+
+/** The largest 6-connected part of the mask, and any other of like size: two legs are both the body. */
 function largest(mask: Uint8Array, [nx, ny, nz]: Dims): Uint8Array<ArrayBuffer> {
   const seen = new Uint8Array(mask.length);
   const queue = new Int32Array(mask.length);
-  let from = 0;
-  let to = 0;
+  const parts: [number, number][] = [];
+  let biggest = 0;
   let end = 0;
   for (let start = 0; start < mask.length; start++) {
     if (!mask[start] || seen[start]) continue;
@@ -226,10 +229,11 @@ function largest(mask: Uint8Array, [nx, ny, nz]: Dims): Uint8Array<ArrayBuffer> 
       if (k > 0) take(p - nx * ny);
       if (k < nz - 1) take(p + nx * ny);
     }
-    if (end - first > to - from) [from, to] = [first, end];
+    parts.push([first, end]);
+    biggest = Math.max(biggest, end - first);
   }
   const out = new Uint8Array(mask.length);
-  for (let h = from; h < to; h++) out[queue[h]!] = 1;
+  for (const [from, to] of parts) if (to - from >= biggest * LIKE_SIZE) for (let h = from; h < to; h++) out[queue[h]!] = 1;
   return out;
 }
 

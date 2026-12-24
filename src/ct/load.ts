@@ -111,6 +111,8 @@ export function createCtLoader(given: Partial<CtDeps> = {}) {
     const images = result.series.map((s) => s.image).sort((a, b) => b.size - a.size);
     const image = images.find((f) => /_(Eq|Tilt)/.test(f.name)) ?? images[0] ?? fail(result.exitCode === 2 ? "ct_no_images" : "ct_corrupt");
     const volume = await prepared(image, limits, choice.kind === "CT" ? "ct" : "mr", signal, on);
+    // nothing asks for them again, and a ZIP unpacks to as much as a gigabyte
+    forget();
     const incomplete = result.exitCode === 8 || result.exitCode === 10 || result.log.some((line) => INCOMPLETE.test(line));
     return incomplete ? { ...volume, notices: [...volume.notices, "incomplete"] } : volume;
   }

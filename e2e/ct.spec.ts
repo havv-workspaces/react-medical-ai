@@ -344,6 +344,25 @@ test.describe("what a review found", () => {
   });
 });
 
+test.describe("a reader that is gone, as after a deploy", () => {
+  test.use({ serviceWorkers: "block" });
+  test.beforeEach(({}, info) => test.skip(info.project.name.includes("mobile")));
+
+  test("the second try reloads the page", async ({ page }) => {
+    await page.route("**/assets/ct.worker*", (route) => route.abort());
+    await page.goto("/#ct");
+    await openFile(page, "chest.nii.gz");
+    await expect(page.getByRole("alert")).toContainText("Không tải được bộ đọc DICOM.");
+    await page.evaluate(() => ((window as unknown as { kept: boolean }).kept = true));
+    await page.getByRole("button", { name: "Thử lại" }).click();
+    await expect(page.getByRole("alert")).toContainText("Không tải được bộ đọc DICOM.");
+    expect(await page.evaluate(() => (window as unknown as { kept?: boolean }).kept)).toBe(true);
+    await page.getByRole("button", { name: "Thử lại" }).click();
+    await expect(page.getByText("Thả thư mục DICOM")).toBeVisible();
+    expect(await page.evaluate(() => (window as unknown as { kept?: boolean }).kept)).toBeUndefined();
+  });
+});
+
 test.describe("on the way in", () => {
   test.use({ serviceWorkers: "block" });
   test.beforeEach(({}, info) => test.skip(info.project.name.includes("mobile")));

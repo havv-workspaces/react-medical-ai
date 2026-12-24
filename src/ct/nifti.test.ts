@@ -318,6 +318,16 @@ describe("the scanner table", () => {
     expect(out[at(10, 10, 6)]).toBe(40);
   });
 
+  it("keeps both of two parts of like size, as two legs", () => {
+    const data = new Int16Array(dims[0] * dims[1] * dims[2]).fill(-1000);
+    for (let k = 0; k < dims[2]; k++)
+      for (let j = 5; j < 25; j++) {
+        for (let i = 2; i < 12; i++) data[at(i, j, k)] = 40;
+        for (let i = 19; i < 28; i++) data[at(i, j, k)] = 40;
+      }
+    expect(bodyOnly(data, dims)).toEqual(data);
+  });
+
   it("leaves a volume with nothing solid alone", () => {
     const air = new Int16Array(dims[0] * dims[1] * dims[2]).fill(-900);
     expect(bodyOnly(air, dims)).toEqual(air);
