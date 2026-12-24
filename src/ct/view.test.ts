@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { layoutFor, lookMap, rangeOf, toFraction, toSlice, WINDOWS, zoomStep, type Look } from "./view";
+import { layoutFor, lookMap, rangeOf, toFraction, toSlice, WINDOWS, zoomStep, PARTS, partsMap, type Look } from "./view";
 
 const ANY = { level: 185, width: 370 };
 /** Alpha and colour of a value, read off a map the way a lookup table is. */
-function at(look: Look, value: number, range = ANY) {
+function at(look: Exclude<Look, "lobes">, value: number, range = ANY) {
   const m = lookMap(look, range);
   const index = ((value - m.min) / (m.max - m.min)) * 255;
   const i = Math.max(1, m.I.findIndex((x) => x >= Math.min(255, Math.max(0, index))));
@@ -97,5 +97,16 @@ describe("the wheel over the 3D view", () => {
     expect(zoomStep(1, wheel(-100, 0, true))).toBeCloseTo(1.21, 2);
     expect(zoomStep(4, wheel(-100))).toBe(4);
     expect(zoomStep(0.5, wheel(100))).toBe(0.5);
+  });
+});
+
+describe("partsMap", () => {
+  it("colours the six parts, leaves everything else clear, and hides what is off", () => {
+    const map = partsMap([true, false, true, true, true, true]);
+    expect([map.R, map.G, map.B, map.A, map.I].map((c) => c.length)).toEqual([7, 7, 7, 7, 7]);
+    expect(map.I).toEqual([0, 1, 2, 3, 4, 5, 6]);
+    expect(map.A).toEqual([0, 255, 0, 255, 255, 255, 255]);
+    expect([map.R[1], map.G[1], map.B[1]]).toEqual(PARTS[0]!.rgb);
+    expect(PARTS.map((p) => p.id)).toEqual(["lul", "lll", "rul", "rml", "rll", "trachea"]);
   });
 });

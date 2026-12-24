@@ -1,8 +1,9 @@
 // The only file that knows NiiVue. Two canvases: one for the planes, one for 3D with the smaller copy, so that
 // the look of the 3D view (a clear chest wall) does not change the greys of the planes.
-import { DRAG_MODE, Niivue, SLICE_TYPE } from "@niivue/niivue";
+import { DRAG_MODE, Niivue, NVImage, SLICE_TYPE } from "@niivue/niivue";
+import type { Labels } from "../lobes/grid";
 import type { Volume } from "./types";
-import { PLANES, layoutFor, lookMap, rangeOf, toFraction, toSlice, zoomStep, type Look, type Plane, type Slices, type View, type Win } from "./view";
+import { PARTS, PLANES, layoutFor, lookMap, partsMap, rangeOf, toFraction, toSlice, zoomStep, type Look, type Plane, type Slices, type View, type Win } from "./view";
 
 export interface Scene {
   show(volume: Volume): Promise<void>;
@@ -14,6 +15,9 @@ export interface Scene {
   setTurn(degrees: number): void;
   /** 0 is whole, up to 90 cut away from the front. */
   setCut(percent: number): void;
+  /** Draws the lobes on the planes and makes them available as the 3D look "lobes"; null takes them away. */
+  setLabels(labels: Labels | null): Promise<void>;
+  setParts(on: readonly boolean[]): void;
   dispose(): void;
 }
 
@@ -98,6 +102,10 @@ export async function createScene(host: HTMLElement, on: { slices(s: Slices): vo
   let look: Look = "lung";
   let turn = 0;
   let cut = 0;
+  let parts: readonly boolean[] = PARTS.map(() => true);
+  /** The 3D view's two possible volumes: the body, and the lobes on their own small grid. */
+  let body: NVImage | null = null;
+  let lobes: NVImage | null = null;
 
   const counts = (): Record<Plane, number> => {
     const d = planes.volumes[0]!.dimsRAS!;
@@ -141,13 +149,30 @@ export async function createScene(host: HTMLElement, on: { slices(s: Slices): vo
   planes.onIntensityChange = paintWindow;
 
   const paintLook = () => {
-    const image = solid.volumes[0];
-    if (!image || !volume) return;
-    const { min, max, ...map } = lookMap(look, volume.range);
-    solid.addColormap(look, { ...map, min, max });
-    image.cal_min = min;
-    image.cal_max = max;
-    solid.setColormap(image.id, look);
+    if (!body || !volume) return;
+    const wanted = look === "lobes" && lobes ? lobes : body;
+    if (solid.volumes[0] !== wanted) {
+      if (solid.volumes[0]) solid.removeVolume(solid.volumes[0]);
+      solid.addVolume(wanted);
+    }
+    if (wanted === lobes) {
+      wanted.setColormapLabel(partsMap(parts));
+      solid.updateGLVolume();
+      return;
+    }
+    const name = look === "lobes" ? "lung" : look;
+    const { min, max, ...map } = lookMap(name, volume.range);
+    solid.addColormap(name, { ...map, min, max });
+    wanted.cal_min = min;
+    wanted.cal_max = max;
+    solid.setColormap(wanted.id, name);
+  };
+  /** Only the colour table of the drawing changes: the volumes are not built again. */
+  const paintParts = () => {
+    if (!planes.drawBitmap) return;
+    parts.forEach((on, i) => (planes.drawLut.lut[4 * (i + 1) + 3] = on ? 255 : 0));
+    planes.refreshColormaps();
+    planes.drawScene();
   };
   const paintTurn = () => {
     if (solid.volumes.length) solid.setRenderAzimuthElevation((180 + turn) % 360, 0);
@@ -170,6 +195,9 @@ export async function createScene(host: HTMLElement, on: { slices(s: Slices): vo
         // no file name reaches NiiVue
         await nv.loadFromArrayBuffer(buffer, "volume.nii");
       }
+      body = solid.volumes[0]!;
+      lobes = null;
+      if (planes.drawBitmap) planes.closeDrawing();
       solid.setClipPlaneColor([0, 0, 0, 0]);
       solid.setScale(1);
       const n = counts();
@@ -212,6 +240,31 @@ export async function createScene(host: HTMLElement, on: { slices(s: Slices): vo
       cut = percent;
       paintCut();
     },
+    async setLabels(labels) {
+      if (!planes.volumes.length) return;
+      if (!labels) {
+        lobes = null;
+        if (planes.drawBitmap) planes.closeDrawing();
+        paintLook();
+        return;
+      }
+      const n = counts();
+      // the drawing layer is filled voxel by voxel: another size would put every label in the wrong place
+      if (labels.planes.length !== n.sagittal * n.coronal * n.axial) throw new Error("lobes_failed");
+      lobes = await NVImage.loadFromUrl({ url: "lobes.nii", buffer: labels.solid.slice(0) });
+      planes.createEmptyDrawing();
+      planes.drawBitmap!.set(labels.planes);
+      // NiiVue takes a colour table as readily as the name of one
+      planes.setDrawColormap(partsMap(parts) as unknown as string);
+      planes.setDrawOpacity(0.45);
+      planes.refreshDrawing(true);
+      paintLook();
+    },
+    setParts(on) {
+      parts = on;
+      paintParts();
+      if (look === "lobes" && lobes) paintLook();
+    },
     dispose() {
       if (import.meta.env.MODE === "e2e") delete (window as { __ct?: unknown }).__ct;
       dispose();
@@ -248,6 +301,8 @@ export async function createScene(host: HTMLElement, on: { slices(s: Slices): vo
         return n ? [x / n / w, y / n / h] : null;
       },
       scale: (): number => solid.scene.volScaleMultiplier,
+      scene: (): Scene => scene,
+      size: (): number[] => Object.values(counts()),
       lose() {
         planes.gl.getExtension("WEBGL_lose_context")?.loseContext();
       },

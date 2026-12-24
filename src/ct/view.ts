@@ -3,7 +3,7 @@
 export type Plane = "sagittal" | "coronal" | "axial"; // the crosshair's axes 0, 1, 2
 export const PLANES: readonly Plane[] = ["sagittal", "coronal", "axial"];
 export type View = "all" | Plane | "solid";
-export type Look = "lung" | "bone" | "surface";
+export type Look = "lung" | "bone" | "surface" | "lobes";
 export interface Win {
   level: number;
   width: number;
@@ -49,7 +49,23 @@ const STOPS: Record<"lung" | "bone", Stop[]> = {
   bone: [[150, 0, 170, 120, 90], [300, 40, 225, 200, 170], [1000, 160, 255, 250, 240]],
 };
 
-export function lookMap(look: Look, range: Win) {
+/** The labels 1..6 the lobe model gives, in order, and their colours (approved in the P7.2 demo). */
+export const PARTS: readonly { id: "lul" | "lll" | "rul" | "rml" | "rll" | "trachea"; rgb: [number, number, number] }[] = [
+  { id: "lul", rgb: [76, 201, 240] },
+  { id: "lll", rgb: [72, 149, 239] },
+  { id: "rul", rgb: [255, 183, 3] },
+  { id: "rml", rgb: [251, 133, 0] },
+  { id: "rll", rgb: [230, 57, 70] },
+  { id: "trachea", rgb: [128, 237, 153] },
+];
+
+export function partsMap(on: readonly boolean[]) {
+  const channel = (c: 0 | 1 | 2) => [0, ...PARTS.map((p) => p.rgb[c])];
+  return { R: channel(0), G: channel(1), B: channel(2), A: [0, ...PARTS.map((_, i) => (on[i] ? 255 : 0))], I: [0, 1, 2, 3, 4, 5, 6] };
+}
+
+/** `lobes` is not a map of values: it draws the label volume in the parts' colours. */
+export function lookMap(look: Exclude<Look, "lobes">, range: Win) {
   if (look === "surface") {
     // no fixed units in MR: the approved look sat from 40 to 700 on a scan whose values ran 0 to 370
     const low = range.level - range.width / 2;
