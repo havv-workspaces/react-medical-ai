@@ -309,7 +309,8 @@ export default function CtPage({ t, lang, onViewing, onNeedGpu, onGpuFree }: Pro
   const found = state.phase === "ready" && state.ai.phase === "done" ? state.ai.labels : null;
   const laaStep: LaaStep = found && asked?.labels === found ? asked.step : "off";
   const coarse = useMemo(() => !!volume && !!found && tooThick(rasView(volume.planes)), [volume, found]);
-  const laa = useMemo(() => (volume && found && !coarse && laaStep === "plain" ? measureLaa(rasView(volume.planes), found.planes) : null), [volume, found, coarse, laaStep]);
+  const reduced = !!volume?.notices.includes("reduced");
+  const laa = useMemo(() => (volume && found && !coarse && !reduced && laaStep === "plain" ? measureLaa(rasView(volume.planes), found.planes) : null), [volume, found, coarse, reduced, laaStep]);
   const settling = state.phase === "ready" ? state.settling : 0;
   useEffect(() => {
     if (!settling) return;
@@ -399,7 +400,7 @@ export default function CtPage({ t, lang, onViewing, onNeedGpu, onGpuFree }: Pro
           {state.volume.kind === "ct" && (
             <>
               <LobesPanel t={t} ai={state.ai} parts={state.parts} phone={phone} supported={canFind} oriented={oriented} onFind={find} onCancel={stopSearch} onParts={(parts) => dispatch({ type: "parts", parts })} />
-              {found && !phone && <LaaPanel t={t} lang={lang} step={laaStep} thick={coarse} result={laa} onStep={(step) => setAsked({ labels: found, step })} />}
+              {found && !phone && <LaaPanel t={t} lang={lang} step={laaStep} thick={coarse} reduced={reduced} result={laa} onStep={(step) => setAsked({ labels: found, step })} />}
               <AirwayPanel
                 t={t}
                 tree={state.tree}

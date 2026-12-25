@@ -14,11 +14,13 @@ interface Props {
   step: LaaStep;
   /** Slices or pixels too coarse to measure. */
   thick: boolean;
+  /** The app averaged voxels to make the scan fit, which lowers the share. */
+  reduced: boolean;
   result: Laa | null;
   onStep(step: LaaStep): void;
 }
 
-export function LaaPanel({ t, lang, step, thick, result, onStep }: Props) {
+export function LaaPanel({ t, lang, step, thick, reduced, result, onStep }: Props) {
   const percent = (n: number | null) => (n === null ? "–" : `${n.toLocaleString(lang, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`);
   const warn = (text: string) => (
     <p className="ct-warn">
@@ -28,6 +30,7 @@ export function LaaPanel({ t, lang, step, thick, result, onStep }: Props) {
   );
   const body = () => {
     if (thick) return warn(t("laa.thick"));
+    if (reduced) return warn(t("laa.reduced"));
     if (step === "ask")
       return (
         <>

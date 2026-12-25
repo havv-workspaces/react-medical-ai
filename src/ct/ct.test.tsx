@@ -201,7 +201,7 @@ describe("the airway panel", () => {
 describe("the low density measurement", () => {
   const result = { lobes: [4.2, 2.34, 2.4, 3.8, null], all: 2.86 };
   const panel = (over: Partial<Parameters<typeof LaaPanel>[0]> = {}) =>
-    renderToStaticMarkup(<LaaPanel t={t} lang="vi" step="off" thick={false} result={null} onStep={nothing} {...over} />);
+    renderToStaticMarkup(<LaaPanel t={t} lang="vi" step="off" thick={false} reduced={false} result={null} onStep={nothing} {...over} />);
 
   it("is offered with its conditions, and asks about contrast before it measures", () => {
     expect(panel()).toContain(t("laa.find"));
@@ -225,6 +225,13 @@ describe("the low density measurement", () => {
   it("does not measure thick slices, whatever was answered", () => {
     const html = panel({ step: "plain", thick: true, result });
     expect(html).toContain(t("laa.thick"));
+    expect(html).not.toContain("<table");
+    expect(html).not.toContain(t("laa.find"));
+  });
+
+  it("does not measure a scan that was shrunk to fit", () => {
+    const html = panel({ step: "plain", reduced: true, result });
+    expect(html).toContain(t("laa.reduced"));
     expect(html).not.toContain("<table");
     expect(html).not.toContain(t("laa.find"));
   });
