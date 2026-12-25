@@ -623,6 +623,19 @@ test.describe("the airway tree", () => {
     await expect(draw(page)).toBeVisible();
   };
 
+  test("a sample CT: the low density share is measured once contrast is ruled out", async ({ page }, info) => {
+    test.setTimeout(200_000);
+    const errors = watch(page);
+    await lobesFound(page);
+    await page.getByRole("button", { name: "Đo vùng dưới -950 HU" }).click();
+    await expect(page.locator(".ct-laa")).toHaveCount(0);
+    await page.getByRole("button", { name: "Đúng, không tiêm" }).click();
+    await expect(page.locator(".ct-laa tr")).toHaveCount(6);
+    for (const cell of await page.locator(".ct-laa td").allTextContents()) expect(cell).toMatch(/^\d{1,2},\d%$/);
+    await page.locator(".ct-laa").screenshot({ path: info.outputPath("laa.png") });
+    expect(errors).toEqual([]);
+  });
+
   test("a sample CT: the tree is drawn over the lobes, hidden, and brought back by a redraw", async ({ page, context, baseURL }) => {
     test.setTimeout(400_000);
     const errors = watch(page);

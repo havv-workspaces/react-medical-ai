@@ -4,6 +4,7 @@ import { makeT } from "../i18n";
 import { CtControls } from "./CtControls";
 import { CtEmpty } from "./CtEmpty";
 import { CtFail } from "./CtFail";
+import { LaaPanel } from "./LaaPanel";
 import { LobesPanel } from "./LobesPanel";
 import { SAMPLES } from "./samples";
 import { SeriesPicker } from "./SeriesPicker";
@@ -194,5 +195,41 @@ describe("the airway panel", () => {
     expect(html.match(/role="status"/g)).toHaveLength(1);
     expect(html).toContain(`role="status">${t("airway.found")}</p>`);
     expect(panel()).toContain('role="status"></p>');
+  });
+});
+
+describe("the low density measurement", () => {
+  const result = { lobes: [4.2, 2.34, 2.4, 3.8, null], all: 2.86 };
+  const panel = (over: Partial<Parameters<typeof LaaPanel>[0]> = {}) =>
+    renderToStaticMarkup(<LaaPanel t={t} lang="vi" step="off" thick={false} result={null} onStep={nothing} {...over} />);
+
+  it("is offered with its conditions, and asks about contrast before it measures", () => {
+    expect(panel()).toContain(t("laa.find"));
+    const asked = panel({ step: "ask" });
+    for (const key of ["laa.ask", "laa.plain", "laa.contrast", "laa.unknown"] as const) expect(asked).toContain(t(key));
+    expect(asked).not.toContain("<table");
+  });
+
+  it("shows each lobe and both lungs, with the caution, and no name of a disease", () => {
+    const html = panel({ step: "plain", result });
+    for (const text of ["4,2%", "2,3%", "2,4%", "3,8%", "–", "2,9%", t("laa.caution"), t("lobes.lul"), t("laa.all")]) expect(html).toContain(text);
+    expect(html).not.toMatch(/khí phế|COPD|Bình thường/i);
+  });
+
+  it("does not measure with contrast or without knowing", () => {
+    const html = panel({ step: "refused" });
+    expect(html).toContain(t("laa.refused"));
+    expect(html).not.toContain("<table");
+  });
+
+  it("does not measure thick slices, whatever was answered", () => {
+    const html = panel({ step: "plain", thick: true, result });
+    expect(html).toContain(t("laa.thick"));
+    expect(html).not.toContain("<table");
+    expect(html).not.toContain(t("laa.find"));
+  });
+
+  it("says the other two diseases are not located", () => {
+    expect(panel()).toContain(t("laa.other"));
   });
 });

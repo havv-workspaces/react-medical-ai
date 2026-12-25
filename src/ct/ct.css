@@ -232,3 +232,8 @@
 .ct-part[aria-pressed="true"] .ct-swatch {
   background: var(--c);
 }
+
+.ct-laa { width: 100%; border-collapse: collapse; }
+.ct-laa th, .ct-laa td { text-align: left; font-weight: 400; padding: 4px 0; }
+.ct-laa td { text-align: right; font-variant-numeric: tabular-nums; }
+.ct-laa-all th, .ct-laa-all td { font-weight: 700; border-top: 1px solid color-mix(in srgb, currentColor 25%, transparent); }

@@ -11,6 +11,7 @@ import type { AirwayProgress } from "../airway/types";
 import { findLobes, lobesSupported } from "../lobes/client";
 import { rasView } from "../lobes/grid";
 import { codeOf } from "../lobes/run";
+import type { Labels } from "../lobes/grid";
 import type { LobesProgress } from "../lobes/types";
 import "./ct.css";
 import { AirwayPanel } from "./AirwayPanel";
@@ -18,6 +19,8 @@ import { CtControls } from "./CtControls";
 import { CtEmpty, Samples } from "./CtEmpty";
 import { CtFail } from "./CtFail";
 import { CtStage } from "./CtStage";
+import { measureLaa, tooThick } from "./laa";
+import { LaaPanel, type LaaStep } from "./LaaPanel";
 import { LobesPanel } from "./LobesPanel";
 import { createCtLoader } from "./load";
 import type { Sample } from "./samples";
@@ -301,6 +304,12 @@ export default function CtPage({ t, lang, onViewing, onNeedGpu, onGpuFree }: Pro
     airway.current?.abort();
     dispatch({ type: "tree", job: jobs.current, tree: { phase: "off" } });
   };
+  /** The answer about contrast holds for the lobes it was given over: another scan or search asks again. */
+  const [asked, setAsked] = useState<{ labels: Labels; step: LaaStep }>();
+  const found = state.phase === "ready" && state.ai.phase === "done" ? state.ai.labels : null;
+  const laaStep: LaaStep = found && asked?.labels === found ? asked.step : "off";
+  const coarse = useMemo(() => !!volume && !!found && tooThick(rasView(volume.planes)), [volume, found]);
+  const laa = useMemo(() => (volume && found && !coarse && laaStep === "plain" ? measureLaa(rasView(volume.planes), found.planes) : null), [volume, found, coarse, laaStep]);
   const settling = state.phase === "ready" ? state.settling : 0;
   useEffect(() => {
     if (!settling) return;
@@ -390,6 +399,7 @@ export default function CtPage({ t, lang, onViewing, onNeedGpu, onGpuFree }: Pro
           {state.volume.kind === "ct" && (
             <>
               <LobesPanel t={t} ai={state.ai} parts={state.parts} phone={phone} supported={canFind} oriented={oriented} onFind={find} onCancel={stopSearch} onParts={(parts) => dispatch({ type: "parts", parts })} />
+              {found && !phone && <LaaPanel t={t} lang={lang} step={laaStep} thick={coarse} result={laa} onStep={(step) => setAsked({ labels: found, step })} />}
               <AirwayPanel
                 t={t}
                 tree={state.tree}
