@@ -47,7 +47,8 @@ type Shown = { volume: Volume; sample?: Sample | undefined; controls: Controls; 
  * seconds). Drawing a large scan again before that loses the 3D context; small scans have the room to spare.
  */
 const LARGE_PLANES = 64_000_000;
-export type CtState = { job: number } & (
+/** `owed`: a model's worker was ended for another scan, which must not be drawn before its memory is back. */
+export type CtState = { job: number; owed?: true } & (
   | { phase: "idle" }
   | { phase: "loading"; step: Step }
   | { phase: "choose"; series: SeriesChoice[] }
@@ -74,12 +75,19 @@ export type CtAction =
 
 export const initialCt: CtState = { job: 0, phase: "idle" };
 
+const holdsMemory = (s: CtState): boolean =>
+  !!s.owed ||
+  ((s.phase === "ready" || s.phase === "lost") &&
+    (s.settling > 0 || (s.ai.phase === "busy" && s.ai.progress.stage === "run") || (s.tree.phase === "busy" && s.tree.progress.stage === "run")));
+
+const owedBy = (s: CtState): { owed?: true } => (holdsMemory(s) ? { owed: true } : {});
+
 export function reducer(state: CtState, action: CtAction): CtState {
   switch (action.type) {
     case "start":
-      return { job: action.job, phase: "loading", step: { step: action.step } };
+      return { job: action.job, ...owedBy(state), phase: "loading", step: { step: action.step } };
     case "reset":
-      return { job: action.job, phase: "idle" };
+      return { job: action.job, ...owedBy(state), phase: "idle" };
     case "set":
       return state.phase === "ready" ? { ...state, controls: { ...state.controls, ...action.patch } } : state;
     case "parts":
@@ -108,15 +116,17 @@ export function reducer(state: CtState, action: CtAction): CtState {
     const ran = state.tree.phase === "busy" && state.tree.progress.stage === "run";
     // the card gets its memory back a moment after the worker is gone, whatever the size of the scan
     const settling = ran && action.tree.phase !== "busy" ? state.settling + 1 : state.settling;
+    // it could not be drawn: the lobes it replaced come back
+    if (action.tree.phase === "failed" && state.tree.phase === "done") return { ...state, tree: action.tree, settling, parts: state.parts.map((on, i) => i < 5 || on) };
     if (action.tree.phase !== "done" || state.tree.phase === "done") return { ...state, tree: action.tree, settling };
     // newly found: the five lobes would hide it
     const parts = state.parts.map((on, i) => (i < 5 ? false : on));
     return { ...state, tree: action.tree, settling, parts, controls: { ...state.controls, look: "lobes" } };
   }
-  if (action.type === "step") return { job: state.job, phase: "loading", step: action.step };
-  if (action.type === "choose") return { job: state.job, phase: "choose", series: action.series };
-  if (action.type === "failed") return { job: state.job, phase: "error", code: action.code };
-  return { job: state.job, phase: "ready", volume: action.volume, sample: action.sample, controls: startControls(action.volume, action.narrow), ai: { phase: "off" }, tree: { phase: "off" }, parts: PARTS.map(() => true), settling: 0 };
+  if (action.type === "step") return { job: state.job, ...owedBy(state), phase: "loading", step: action.step };
+  if (action.type === "choose") return { job: state.job, ...owedBy(state), phase: "choose", series: action.series };
+  if (action.type === "failed") return { job: state.job, ...owedBy(state), phase: "error", code: action.code };
+  return { job: state.job, phase: "ready", volume: action.volume, sample: action.sample, controls: startControls(action.volume, action.narrow), ai: { phase: "off" }, tree: { phase: "off" }, parts: PARTS.map(() => true), settling: state.owed ? 1 : 0 };
 }
 
 /** Trying again only helps when a download, not the scan, was the problem. */

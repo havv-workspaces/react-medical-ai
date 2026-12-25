@@ -179,4 +179,29 @@ describe("the airway tree", () => {
     const lost = reducer(reducer(now, busy("run")), { type: "lost" });
     expect(ready(reducer(reducer(lost, done), { type: "redraw" })).tree).toMatchObject({ phase: "done" });
   });
+
+  it("gives the five lobes back when it cannot be drawn", () => {
+    const failed = ready(reducer(reducer(found(), done), { type: "tree", job: 1, tree: { phase: "failed", code: "airway_failed" } }));
+    expect(failed.parts).toEqual([true, true, true, true, true, true]);
+  });
+});
+
+describe("another scan while a model holds the memory", () => {
+  const busy: CtAction = { type: "tree", job: 1, tree: { phase: "busy", progress: { stage: "run", fraction: 0.1 } } };
+  const lobes: CtAction = { type: "ai", job: 1, ai: { phase: "busy", progress: { stage: "run", fraction: 0.1 } } };
+  const shown = () => run({ type: "start", job: 1, step: "prepare" }, { type: "ready", job: 1, volume: volume(), narrow: false });
+  const next = (from: CtState) => ready(reducer(reducer(from, { type: "start", job: 2, step: "prepare" }), { type: "ready", job: 2, volume: volume(), narrow: false }));
+
+  it("is drawn only after a moment", () => {
+    expect(next(reducer(shown(), lobes)).settling).toBeGreaterThan(0);
+    expect(next(reducer(shown(), busy)).settling).toBeGreaterThan(0);
+  });
+
+  it("is drawn at once when nothing was running", () => {
+    expect(next(shown()).settling).toBe(0);
+  });
+
+  it("still waits when the choice was withdrawn first", () => {
+    expect(next(reducer(reducer(shown(), busy), { type: "reset", job: 2 })).settling).toBeGreaterThan(0);
+  });
 });

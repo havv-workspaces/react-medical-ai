@@ -652,11 +652,11 @@ test.describe("the airway tree", () => {
     await page.evaluate(() => (window as unknown as { __ct: Hooks }).__ct.lose());
     await page.getByRole("button", { name: "Vẽ lại" }).click();
     await expect.poll(() => painted(page, 7)).toBeGreaterThan(1000);
-    // the next scan starts without it
-    await openFile(page, "chest.zip");
-    await shown(page);
+    // the next scan starts without it: only once its lobes are found does the panel say what tree it holds
+    await page.getByRole("button", { name: "Mở ảnh khác" }).click();
+    await lobesFound(page);
     await expect(tree(page)).toHaveCount(0);
-    await expect(draw(page)).toHaveCount(0);
+    expect(await painted(page, 7)).toBe(0);
     expect(errors).toEqual([]);
     expect(outside).toEqual([]);
   });
@@ -671,6 +671,8 @@ test.describe("the airway tree", () => {
     await lobesFound(page);
     await draw(page).click();
     await expect(page.getByText(/Đang tải mô hình/).first()).toBeVisible();
+    // the words come before the request: cancel one that is really on its way
+    await expect.poll(() => held.length).toBeGreaterThan(0);
     await page.getByRole("button", { name: "Huỷ" }).click();
     held.forEach((r) => r());
     held = [];
