@@ -18,7 +18,7 @@ been evaluated by us on an outside test set. A score is not the probability of d
 ## CT and MRI
 
 The "CT, MRI" section shows three planes and a 3D view (drag to turn it, wheel or pinch on a trackpad to zoom).
-Nothing is interpreted.
+Nothing is read as a disease.
 
 On a computer, one button on a CT finds the five lung lobes and the trachea and draws them on the planes and in 3D, with
 a switch for each. A second button, offered after it, draws the airway tree. These are the only AI of the section, and
@@ -40,6 +40,16 @@ The airway tree:
 - Pieces under 50 mm3 are dropped as noise. Small branches can be missing or added, and slices over 2.5 mm lose many
   branches (the page says so). Measured on four AeroPath CTs only (see [docs/benchmarks.md](docs/benchmarks.md)).
 
+The low density share, offered once the lobes are found:
+
+- The percentage of each lobe, and of both lungs, under -950 HU. No model and no download; it counts voxels of the planes
+  inside the lobe labels, so it is as rough as they are.
+- It asks first whether the scan was made without contrast agent, and measures only on a yes: files do not reliably say.
+- It refuses slices or pixels over 1.5 mm and scans the viewer reduced to fit, as averaging lowers the share. The effect of
+  contrast and of the reconstruction kernel was not measured.
+- It is a measurement, not a finding, and names no disease. Effusion and nodules are not located: the page says so.
+
+The viewer:
 
 - Opens: a DICOM folder, a ZIP of one, or a NIfTI file (`.nii`, `.nii.gz`). CT and MRI only; several series are
   offered to choose from, by kind and size (no tag text is shown).
