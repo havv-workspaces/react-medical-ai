@@ -26,6 +26,8 @@ const FAILURE: Record<BrainError, Parameters<Translate>[0]> = {
   brain_spacing: "brain.spacing",
   brain_too_big: "brain.too_big",
   brain_empty: "brain.empty",
+  brain_orientation: "brain.orientation",
+  brain_4d: "brain.four_d",
   brain_unsupported: "lobes.unsupported",
   brain_memory: "brain.memory",
   brain_unavailable: "lobes.unavailable",

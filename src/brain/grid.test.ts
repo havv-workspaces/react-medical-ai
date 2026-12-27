@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { rasView } from "../lobes/grid";
-import { checkScans, createBlend, PATCH, toInput, toLabels } from "./grid";
+import { checkNotices, checkScans, createBlend, PATCH, toInput, toLabels } from "./grid";
 
 /** An int16 NIfTI as the viewer writes it, `dims` x, y, z, `mm` the spacing. */
 function nii([nx, ny, nz]: number[], value: (x: number, y: number, z: number) => number, mm = 1): ArrayBuffer {
@@ -40,6 +40,21 @@ describe("the four sequences", () => {
     expect(data[3 * n]).toBeCloseTo(-1);
   });
 
+  it("refuses a file that does not say which way it lies, and one holding several volumes", () => {
+    expect(() => checkNotices([{ notices: [] }, { notices: ["incomplete"] }])).not.toThrow();
+    expect(() => checkNotices([{ notices: [] }, { notices: ["no_orientation"] }])).toThrow("brain_orientation");
+    expect(() => checkNotices([{ notices: ["first_frame"] }])).toThrow("brain_4d");
+  });
+
+  it("takes a background that reads back as almost 0, after the viewer's rounding, as 0", () => {
+    // as the viewer stores float voxels: step 0.01, and 0 comes back as 0.004
+    const views = [0, 1, 2, 3].map(() => ({ ...rasView(nii([4, 1, 1], (x) => x)), slope: 0.01, inter: 0.004 }));
+    const { data, shape } = toInput(views);
+    const at = (x: number) => data[x * shape[1] * shape[2]]!;
+    expect(at(0)).toBe(0);
+    expect(at(1) + at(2) + at(3)).toBeCloseTo(0);
+  });
+
   it("refuses a sequence with nothing in it", () => {
     expect(() => toInput(four([2, 2, 2], () => 0))).toThrow("brain_empty");
   });
@@ -67,5 +82,10 @@ describe("the marked regions", () => {
     expect(out.labels.full).toEqual([1, 1, 4]);
     expect(out.ml).toEqual({ enhancing: 0.001, core: 0.001, swelling: 0.001 });
     expect(out.slice).toBe(1);
+  });
+
+  it("name no slice when nothing is marked", () => {
+    const view = rasView(nii([4, 1, 1], () => 1));
+    expect(toLabels(new Uint8Array(4), [4, 1, 1], view).slice).toBeNull();
   });
 });

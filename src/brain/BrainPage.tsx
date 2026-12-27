@@ -14,8 +14,9 @@ import { lobesSupported } from "../lobes/client";
 import { rasView } from "../lobes/grid";
 import { BrainPanel, failureText, type Ai } from "./BrainPanel";
 import { findTumour } from "./client";
-import { checkScans, SEQUENCES, type Sequence } from "./grid";
+import { checkNotices, checkScans, SEQUENCES, type Sequence } from "./grid";
 import { codeOf } from "./run";
+import { showing } from "./show";
 import type { BrainError, BrainProgress, BrainResult } from "./types";
 
 function useMedia(query: string): boolean {
@@ -123,6 +124,7 @@ export default function BrainPage({ t, lang, onViewing, onNeedGpu, onGpuFree }: 
         volumes.push(await get(sequence));
         if (job !== jobs.current) return;
       }
+      checkNotices(volumes);
       checkScans(volumes.map((v) => rasView(v.planes)));
       setChannel("t1c");
       setControls({ ...startControls(volumes[0]!, narrow), view: "axial" });
@@ -182,7 +184,8 @@ export default function BrainPage({ t, lang, onViewing, onNeedGpu, onGpuFree }: 
           setResult(found);
           setAi({ phase: "done", ml: found.ml });
           // open on the slice with the most marked
-          setControls((c) => c && (c.slices ? { ...c, slices: { ...c.slices, axial: { ...c.slices.axial, slice: found.slice } } } : c));
+          const { slice } = found;
+          if (slice !== null) setControls((c) => c && (c.slices ? { ...c, slices: { ...c.slices, axial: { ...c.slices.axial, slice } } } : c));
         },
         (e: unknown) => {
           if (controller.signal.aborted || job !== jobs.current) return;
@@ -197,6 +200,12 @@ export default function BrainPage({ t, lang, onViewing, onNeedGpu, onGpuFree }: 
   const stop = () => {
     search.current?.abort();
     setAi({ phase: "off" });
+  };
+
+  const show = (next: Sequence) => {
+    if (state.phase !== "ready") return;
+    setChannel(next);
+    setControls((c) => c && showing(c, state.volumes[SEQUENCES.indexOf(next)]!));
   };
 
   const running = ai.phase === "busy" && ai.progress.stage === "run";
@@ -303,7 +312,7 @@ export default function BrainPage({ t, lang, onViewing, onNeedGpu, onGpuFree }: 
             />
             <div className="ct-group">
               <h3>{t("brain.shown")}</h3>
-              <Segmented items={SLOTS.map((value) => ({ value, label: t(`brain.${value}`), lang }))} value={channel} onChange={setChannel} label={t("brain.shown")} />
+              <Segmented items={SLOTS.map((value) => ({ value, label: t(`brain.${value}`), lang }))} value={channel} onChange={show} label={t("brain.shown")} />
             </div>
             <CtControls t={t} lang={lang} lobes={false} volume={volume} controls={controls} narrow={narrow} sample={undefined} onChange={patch} onAnother={reset} />
           </>

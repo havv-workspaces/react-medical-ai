@@ -1,7 +1,7 @@
 // The pure part of the brain tumour regions: four sequences on one grid to the model's input, the blended answer, and
 // back onto the viewer's planes. The model was fed x, y, z (x slowest); the viewer's planes are z, y, x. Errors are
 // fixed codes.
-import type { Dims } from "../ct/types";
+import type { Dims, Volume } from "../ct/types";
 import { toFile, type RasView } from "../lobes/grid";
 import type { BrainResult } from "./types";
 
@@ -13,9 +13,17 @@ export const PATCH: Dims = [128, 96, 96];
 /** A 240 x 240 x 155 scan was measured; the input is 16 bytes a voxel. */
 const MAX_VOXELS = 240 * 240 * 170;
 
-const fail = (code: "brain_grid" | "brain_spacing" | "brain_too_big" | "brain_empty"): never => {
+const fail = (code: "brain_grid" | "brain_spacing" | "brain_too_big" | "brain_empty" | "brain_orientation" | "brain_4d"): never => {
   throw new Error(code);
 };
+
+/** What the viewer noticed while reading and the model cannot be given: a guessed left and right, or the wrong volume. */
+export function checkNotices(volumes: Pick<Volume, "notices">[]): void {
+  for (const { notices } of volumes) {
+    if (notices.includes("no_orientation")) fail("brain_orientation");
+    if (notices.includes("first_frame")) fail("brain_4d");
+  }
+}
 
 /** All four on the same voxels, about 1 mm: the model reads them one over another. */
 export function checkScans(views: RasView[]): void {
@@ -49,8 +57,8 @@ export function toInput(views: RasView[]): { data: Float32Array; shape: Dims } {
           const from = base + x * sx + y * sy;
           for (let z = 0; z < nz; z++, to++) {
             const value = voxels[from + z * sz]! * slope + inter;
-            // outside the head the scans are exactly 0, and stay 0
-            if (value !== 0) on(value, to);
+            // outside the head the scans are 0, and stay 0; the viewer's rounding may give it back a hair off
+            if (Math.abs(value) > Math.abs(slope) / 2) on(value, to);
           }
         }
     };
@@ -127,6 +135,6 @@ export function toLabels(bits: Uint8Array, shape: Dims, view: RasView): BrainRes
   }
   const ml = (label: number) => (counts[label]! * view.spacing[0] * view.spacing[1] * view.spacing[2]) / 1000;
   const solid = toFile((data) => data.set(planes), view.size, view.affine);
-  return { labels: { planes, full: view.size, solid }, ml: { enhancing: ml(1), swelling: ml(3), core: ml(5) }, slice: slice + 1 };
+  return { labels: { planes, full: view.size, solid }, ml: { enhancing: ml(1), swelling: ml(3), core: ml(5) }, slice: most ? slice + 1 : null };
 }
 

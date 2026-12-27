@@ -49,6 +49,12 @@ test.describe("brain tumour regions", () => {
     expect(bad).toEqual([]);
   });
 
+  test("a chest film visitor does not download the 3D viewer ahead of time", async () => {
+    const listed = [...readFileSync("dist/sw.js", "utf8").matchAll(/"?`?(\/assets\/[\w.-]+\.js)/g)].map((m) => m[1]!);
+    expect(listed.length).toBeGreaterThan(0);
+    for (const file of listed) expect(readFileSync(`dist${file}`, "utf8"), file).not.toMatch(/niivue/i);
+  });
+
   test("files that are not on one grid are refused", async ({ page }) => {
     await page.goto("/#brain");
     for (const sequence of ["t1", "t1c", "t2"]) await choose(page, sequence, sample(sequence));

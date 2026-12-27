@@ -20,7 +20,7 @@ export function Header({ t, lang, mode, theme, onLang, onTheme }: Props) {
   return (
     <header className="wrap head">
       <p className="brand">{t("app.name")}</p>
-      <h1>{t(mode === "ct" ? "app.tagline_ct" : "app.tagline")}</h1>
+      <h1>{t(mode === "ct" ? "app.tagline_ct" : mode === "brain" ? "app.tagline_brain" : "app.tagline")}</h1>
       <div className="head__ctl">
         <Segmented items={LANG_ITEMS} value={lang} onChange={onLang} label={t("nav.language")} />
         <ThemeToggle theme={theme} onChange={onTheme} labelToLight={t("theme.toLight")} labelToDark={t("theme.toDark")} />

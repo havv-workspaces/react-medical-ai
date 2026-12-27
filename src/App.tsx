@@ -257,7 +257,7 @@ export default function App() {
               {state.phase === "working" && progressText(t, state.progress)}
             </p>
             {result && <ReadOut t={t} lang={lang} score={result.scores[state.selected]!} overlay={state.shown.includes(state.selected)} onOverlay={(on) => dispatch({ type: "overlay", on })} onPick={pick} />}
-            {result && <Layers t={t} lang={lang} scores={result.scores} shown={state.shown} onToggle={(index) => dispatch({ type: "toggle", index })} />}
+            {result && <Layers t={t} lang={lang} scores={result.scores} shown={state.shown} selected={state.selected} onToggle={(index) => dispatch({ type: "toggle", index })} />}
             <p className="local">
               <Monitor size={20} aria-hidden="true" />
               <span>{t("local_only")}</span>
@@ -268,7 +268,7 @@ export default function App() {
         <Suspense fallback={null}>
           {mode !== "xray" ? (
             // Mun treats a scan on screen like a film being checked: no floating line over it
-            <ChatPanel t={t} lang={lang} phase={viewing ? "confirm" : "idle"} findingId={undefined} ct={viewing ? "viewing" : "waiting"} />
+            <ChatPanel t={t} lang={lang} phase={viewing ? "confirm" : "idle"} findingId={undefined} ct={viewing ? "viewing" : mode === "brain" ? "brain" : "waiting"} />
           ) : (
             <ChatPanel t={t} lang={lang} phase={state.phase} errorCode={state.phase === "error" ? state.code : undefined} findingId={result?.scores[state.selected]?.id} />
           )}

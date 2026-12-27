@@ -10,12 +10,14 @@ interface Props {
   /** In model output order. */
   scores: readonly CxrScore[];
   shown: readonly number[];
+  /** Its switch stays while it is selected, so that the keyboard is not dropped when it is turned off. */
+  selected: number;
   onToggle: (index: number) => void;
 }
 
-export function Layers({ t, lang, scores, shown, onToggle }: Props) {
-  const offered = sortScores(scores).filter((s) => s.above || shown.includes(s.index));
-  if (!offered.length) return null;
+export function Layers({ t, lang, scores, shown, selected, onToggle }: Props) {
+  const offered = sortScores(scores).filter((s) => s.above || shown.includes(s.index) || s.index === selected);
+  if (!offered.some((s) => s.above || shown.includes(s.index))) return null;
   return (
     <div className="layers">
       <ul>

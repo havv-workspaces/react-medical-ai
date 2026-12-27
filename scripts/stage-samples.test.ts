@@ -67,7 +67,15 @@ describe("the committed lock", () => {
     for (const model of lock.models) {
       expect(model.bytes).toBeLessThanOrEqual(24 * 1024 * 1024);
       const text = readFileSync(new URL(`../${model.license.file}`, import.meta.url), "utf8");
-      const sample = SAMPLES.find((s) => Object.values(s.asset).includes(model.id))!;
+      const sample = SAMPLES.find((s) => Object.values(s.asset).includes(model.id));
+      if (!sample) {
+        // the brain MRI sample is not one of the CT samples: its own credit
+        expect(model.id).toMatch(/^brain-/);
+        for (const words of ["Medical Segmentation Decathlon", "BRATS_145"]) expect(text).toContain(words);
+        expect(text).toContain("Attribution-ShareAlike 4.0");
+        expect(model.license.spdx).toBe("CC-BY-SA-4.0");
+        continue;
+      }
       expect(text).toContain(sample.credit);
       expect(text).toContain(sample.source);
       expect(text).toContain(sample.licence);
