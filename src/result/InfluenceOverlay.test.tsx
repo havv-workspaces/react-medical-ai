@@ -44,3 +44,11 @@ describe("influence overlay", () => {
     for (const style of ["left:15%", "top:0%", "width:70%", "height:100%"]) expect(html).toContain(style);
   });
 });
+
+describe("the cut of an outline", () => {
+  it("can be set higher for a map that is measured at another cut", () => {
+    const field = new Float32Array(100).fill(0.6);
+    expect(outline(field, 10, [1, 2, 3]).some((v) => v > 0)).toBe(true);
+    expect(outline(field, 10, [1, 2, 3], 0.7).every((v) => v === 0)).toBe(true);
+  });
+});

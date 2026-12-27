@@ -12,7 +12,7 @@ interface Job {
 }
 
 /** PNG, JPEG or WebP by the first bytes; the file name is not trusted. */
-async function isSupportedImage(file: File): Promise<boolean> {
+export async function isSupportedImage(file: File): Promise<boolean> {
   const head = new Uint8Array(await file.slice(0, 12).arrayBuffer());
   const at = (offset: number, bytes: readonly number[]) => bytes.every((b, i) => head[offset + i] === b);
   const png = at(0, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);

@@ -48,9 +48,9 @@ export const COLOURS: readonly Colour[] = [
 ];
 
 /** The pixels of the region that lie within LINE of its outside; off the picture counts as outside. */
-export function outline(values: Float32Array, size: number, [r, g, b]: Colour): Uint8ClampedArray<ArrayBuffer> {
+export function outline(values: Float32Array, size: number, [r, g, b]: Colour, edge = EDGE): Uint8ClampedArray<ArrayBuffer> {
   const rgba = new Uint8ClampedArray(size * size * 4);
-  const inside = (x: number, y: number) => x >= 0 && y >= 0 && x < size && y < size && values[y * size + x]! >= EDGE;
+  const inside = (x: number, y: number) => x >= 0 && y >= 0 && x < size && y < size && values[y * size + x]! >= edge;
   for (let y = 0; y < size; y++)
     for (let x = 0; x < size; x++) {
       if (!inside(x, y)) continue;

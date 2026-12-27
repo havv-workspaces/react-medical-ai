@@ -1,0 +1,3 @@
+.tumour-slice { display: grid; width: min(100%, 640px); aspect-ratio: 1; margin: auto; }
+.tumour-slice canvas { grid-area: 1 / 1; width: 100%; height: 100%; }
+.tumour-swatch { display: inline-block; width: 12px; height: 12px; margin-right: 8px; border-radius: 3px; }
