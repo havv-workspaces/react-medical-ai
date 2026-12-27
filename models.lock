@@ -25,6 +25,7 @@
       "sha256": "f28aad5ecd6f7889febbdc7db8cb831ae624e7f66d3516f68674b5f9691af158",
       "bytes": 62027118,
       "license": { "spdx": "Apache-2.0", "source": "https://github.com/wasserth/TotalSegmentator", "file": "licenses/airway-totalseg-117.LICENSE" }
-    }
+    },
+    {"id": "brain-brats18", "feature": "brain-mri", "url": "https://github.com/havv-workspaces/python-medical-ai/releases/download/model-brain-v1/brain-brats18.onnx", "sha256": "212ee02b20d8e48bb60a07a1675b4a6f35dd35a2d18de2cdc573706eb642b88c", "bytes": 9911647, "license": {"spdx": "Apache-2.0", "source": "https://huggingface.co/MONAI/brats_mri_segmentation", "file": "licenses/brain-brats18.LICENSE"}}
   ]
 }

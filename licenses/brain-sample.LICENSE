@@ -1,0 +1,10 @@
+Sample brain MRI (brain-t1, brain-t1c, brain-t2, brain-flair)
+
+Case BRATS_145 of the Medical Segmentation Decathlon, Task01_BrainTumour (http://medicaldecathlon.com/), whose images
+come from the BraTS 2016 and 2017 challenges. Antonelli et al., "The Medical Segmentation Decathlon", Nature
+Communications 13, 4128 (2022). Menze et al., "The Multimodal Brain Tumor Image Segmentation Benchmark (BRATS)", IEEE
+Transactions on Medical Imaging 34(10), 2015.
+
+Licence: Creative Commons Attribution-ShareAlike 4.0 International, https://creativecommons.org/licenses/by-sa/4.0/
+(as stated in the data set's dataset.json). Changes: the four sequences were split into four files and stored as 16-bit
+integers. These files are shared under the same licence.

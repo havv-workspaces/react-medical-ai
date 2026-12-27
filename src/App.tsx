@@ -20,19 +20,19 @@ import { initialState, reducer, retryable } from "./state";
 // its own chunk: the first paint does not wait for the chat
 const ChatPanel = lazy(() => import("./chat/ChatPanel").then((m) => ({ default: m.ChatPanel })));
 
-export type Mode = "xray" | "ct";
+export type Mode = "xray" | "ct" | "brain";
 
-/** The section is in the address (#ct), so that a reload and Back keep it. */
+/** The section is in the address (#ct, #brain), so that a reload and Back keep it. */
 function useMode(): [Mode, (mode: Mode) => void] {
   const mode = useSyncExternalStore(
     (changed) => {
       addEventListener("hashchange", changed);
       return () => removeEventListener("hashchange", changed);
     },
-    (): Mode => (location.hash === "#ct" ? "ct" : "xray"),
+    (): Mode => (location.hash === "#ct" ? "ct" : location.hash === "#brain" ? "brain" : "xray"),
     (): Mode => "xray",
   );
-  return [mode, (next) => void (location.hash = next === "ct" ? "ct" : "")];
+  return [mode, (next) => void (location.hash = next === "xray" ? "" : next)];
 }
 
 type CtPage = ComponentType<{ t: Translate; lang: Lang; onViewing(viewing: boolean): void; onNeedGpu(): void; onGpuFree(): void }>;
@@ -40,14 +40,15 @@ type CtPage = ComponentType<{ t: Translate; lang: Lang; onViewing(viewing: boole
 // On its own line: Vite wraps an import() together with a .then() written on it, and a stylesheet that fails to
 // load would then reject past the handler
 const loadCtPage = () => import("./ct/CtPage");
+const loadBrainPage = () => import("./brain/BrainPage");
 
-/** The CT section's code, fetched when the section is first opened. */
-function useCtPage(wanted: boolean) {
+/** A section's code, fetched when the section is first opened. */
+function useSection(load: () => Promise<{ default: CtPage }>, wanted: boolean) {
   const [page, setPage] = useState<CtPage | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     if (!wanted || page) return;
-    loadCtPage().then(
+    load().then(
       (m) => setPage(() => m.default),
       () => setFailed(true),
     );
@@ -82,7 +83,9 @@ export default function App() {
   const [theme, setTheme] = useTheme();
   const [state, dispatch] = useReducer(reducer, initialState);
   const [mode, setMode] = useMode();
-  const ct = useCtPage(mode === "ct");
+  const ct = useSection(loadCtPage, mode === "ct");
+  const brain = useSection(loadBrainPage, mode === "brain");
+  const section = mode === "brain" ? brain : ct;
   const [viewing, setViewing] = useState(false);
   /** What the stage shows and the model reads; `derived`: the PNG this page made from a DICOM file. */
   const [image, setImage] = useState<{ file: File; url: string; derived: boolean } | null>(null);
@@ -163,12 +166,12 @@ export default function App() {
       <Disclaimer t={t} />
       <main className="wrap">
         <div className="mode">
-          <Segmented items={(["xray", "ct"] as const).map((value) => ({ value, label: t(`mode.${value}`), lang }))} value={mode} onChange={setMode} label={t("mode.label")} />
+          <Segmented items={(["xray", "ct", "brain"] as const).map((value) => ({ value, label: t(`mode.${value}`), lang }))} value={mode} onChange={setMode} label={t("mode.label")} />
         </div>
-        {mode === "ct" &&
-          (ct.Page ? (
-            <ct.Page t={t} lang={lang} onViewing={setViewing} onNeedGpu={releaseGpu} onGpuFree={reclaimGpu} />
-          ) : !ct.failed ? (
+        {mode !== "xray" &&
+          (section.Page ? (
+            <section.Page key={mode} t={t} lang={lang} onViewing={setViewing} onNeedGpu={releaseGpu} onGpuFree={reclaimGpu} />
+          ) : !section.failed ? (
             <div className="bench">
               <div className="stage">
                 <p className="note" role="status">
@@ -195,7 +198,7 @@ export default function App() {
               </div>
           ))}
         {/* kept while the other section is shown, so that a result is still there on coming back */}
-        <div className="bench" hidden={mode === "ct"}>
+        <div className="bench" hidden={mode !== "xray"}>
           <div className="film">
             <DropZone t={t} onFile={onFile} active={mode === "xray"} ref={picker}>
               {state.phase === "error" ? (
@@ -217,7 +220,7 @@ export default function App() {
                       <Button
                         onClick={() => {
                           // this button is about to be hidden with its section: the keyboard goes to the switch
-                          document.querySelector<HTMLElement>(".mode button:last-child")?.focus();
+                          document.querySelector<HTMLElement>(".mode button:nth-child(2)")?.focus();
                           setMode("ct");
                         }}
                       >
@@ -263,7 +266,7 @@ export default function App() {
           <ResultPanel t={t} lang={lang} result={result} selected={state.selected} onSelect={(index) => dispatch({ type: "select", index })} />
         </div>
         <Suspense fallback={null}>
-          {mode === "ct" ? (
+          {mode !== "xray" ? (
             // Mun treats a scan on screen like a film being checked: no floating line over it
             <ChatPanel t={t} lang={lang} phase={viewing ? "confirm" : "idle"} findingId={undefined} ct={viewing ? "viewing" : "waiting"} />
           ) : (

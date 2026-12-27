@@ -1,0 +1,14 @@
+Brain tumour segmentation model (brain-brats18)
+
+MONAI model zoo, brats_mri_segmentation (https://huggingface.co/MONAI/brats_mri_segmentation), Apache License 2.0,
+https://www.apache.org/licenses/LICENSE-2.0. Copyright (c) MONAI Consortium. Changes: written out in PyTorch without
+MONAI, converted to ONNX with 16-bit weights, 3D convolutions and upsampling rewritten as 2D operations.
+
+Its authors write: "This is an example, not to be used for diagnostic purposes".
+
+Trained on BraTS 2018. The data usage terms read: "You are free to use and/or refer to the BraTS datasets in your own
+research, provided that you always cite the following two manuscripts":
+[1] Menze BH, et al. "The Multimodal Brain Tumor Image Segmentation Benchmark (BRATS)", IEEE Transactions on Medical
+Imaging 34(10), 1993-2024 (2015). DOI 10.1109/TMI.2014.2377694
+[2] Bakas S, et al. "Advancing The Cancer Genome Atlas glioma MRI collections with expert segmentation labels and
+radiomic features", Nature Scientific Data 4:170117 (2017). DOI 10.1038/sdata.2017.117

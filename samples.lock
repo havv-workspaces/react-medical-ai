@@ -31,6 +31,10 @@
         "spdx": "CC-BY-3.0",
         "file": "licenses/ct-lidc-0001.LICENSE"
       }
-    }
+    },
+    {"id": "brain-t1c", "feature": "brain-sample", "sha256": "b34f0d0fb0f9942def85f78785ba480474d9f7389fb886c5525c12c07e259daa", "bytes": 1440263, "license": {"spdx": "CC-BY-SA-4.0", "file": "licenses/brain-sample.LICENSE"}},
+    {"id": "brain-t1", "feature": "brain-sample", "sha256": "54215356d12ccf62331b2035ff6d98d8109c5178b1aba3d3ed0ce0f7b88dfbb4", "bytes": 1176173, "license": {"spdx": "CC-BY-SA-4.0", "file": "licenses/brain-sample.LICENSE"}},
+    {"id": "brain-t2", "feature": "brain-sample", "sha256": "f1dbef182cffa2e6f8a565078ae61ef383a1ca738144af9f60497e73e3e02457", "bytes": 1255584, "license": {"spdx": "CC-BY-SA-4.0", "file": "licenses/brain-sample.LICENSE"}},
+    {"id": "brain-flair", "feature": "brain-sample", "sha256": "6f29452bcba134ff82976ed773adf3465cfc8148ba8a3ca34d66350e5a037ef2", "bytes": 1329822, "license": {"spdx": "CC-BY-SA-4.0", "file": "licenses/brain-sample.LICENSE"}}
   ]
 }

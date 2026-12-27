@@ -153,14 +153,14 @@ export function createCtLoader(given: Partial<CtDeps> = {}) {
       return job((signal) => converted(series.find((s) => s.crc === crc) ?? fail("ct_no_images"), limits, signal, on));
     },
 
-    sample(asset: string, limits: Limits, on: (s: Step) => void): Promise<Volume> {
+    sample(asset: string, limits: Limits, on: (s: Step) => void, kind: "ct" | "mr" = "ct"): Promise<Volume> {
       forget();
       return job(async (signal) => {
         on({ step: "download" });
         const bytes = await deps
           .loadModel(asset, { signal, keepPartial: true, onProgress: ({ loaded, total }) => signal.aborted || on({ step: "download", fraction: total ? loaded / total : 0 }) })
           .catch(() => fail("ct_sample_unavailable"));
-        return prepared(new Blob([bytes]), limits, "ct", signal, on);
+        return prepared(new Blob([bytes]), limits, kind, signal, on);
       });
     },
 

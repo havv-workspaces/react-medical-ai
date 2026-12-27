@@ -67,6 +67,21 @@ The viewer:
 - Sample CTs: built by the Python repo (`samples/make.py`), pinned in `samples.lock`, credits in `licenses/`.
   Synthetic test scans: `e2e/ct/make.py` (command in its header).
 
+## Brain MRI: tumour regions (experimental)
+
+A section of its own (`#brain`), computers only, on WebGPU as above. It takes four NIfTI files (T1, T1 with contrast,
+T2, FLAIR) that are skull-stripped, aligned and about 1 mm, or a sample case, and marks three regions: swelling around
+the tumour, non-enhancing core, enhancing part, with their volumes.
+
+- MONAI `brats_mri_segmentation` (Apache-2.0 bundle), 9.9 MB, run in windows of 128x96x96 voxels. Its training data,
+  BraTS 2018, is offered for research, and its authors say it is not for diagnosis. The page says both.
+- It learned gliomas only. A missing or shifted sequence gives wrong marks without any sign of it; raw hospital scans
+  do not work, and the page can only ask whether they were stripped and aligned.
+- Measured on 10 cases of the Medical Segmentation Decathlon, which most likely overlap the training data: mean Dice
+  0.87 for the whole tumour, 14 to 15 points under the full-size window on 2 of the 10 cases. On the sample case the
+  browser's volumes are within 3% of Python's (e2e/brain.spec.ts).
+- Sample case: BRATS_145, CC BY-SA 4.0 (`licenses/brain-sample.LICENSE`), built by the Python repo (`samples/brain.py`).
+
 ## Run
 
 Needs Node 22.18+, pnpm, and next to this repo: `rust/apps/medical-ai`, `python/apps/medical-ai`, `react/shared`.
@@ -80,6 +95,9 @@ uv run python -m cxr.export
 uv run python -m cxr.golden
 uv run python -m lobes.export   # the lung lobe model; downloads 135 MB of weights once
 uv run python -m airway.export  # the airway model; downloads 230 MB of weights once
+uv run python -m brain.export   # the brain tumour model; downloads 19 MB of weights once
+# the sample brain MRI, from one case of the Medical Segmentation Decathlon (Task01, imagesTr-BRATS_145.nii.gz)
+cd .. && uv run python samples/brain.py <imagesTr-BRATS_145.nii.gz> out/samples && cd training
 # the two sample CTs; where their source files come from: the Python repo's README
 cd .. && uv run python samples/make.py <samples folder> out/samples
 # here (SKIP_MODELS=1 builds without the model and the sample CTs)

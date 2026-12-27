@@ -237,3 +237,8 @@
 .ct-laa th, .ct-laa td { text-align: left; font-weight: 400; padding: 4px 0; }
 .ct-laa td { text-align: right; font-variant-numeric: tabular-nums; }
 .ct-laa-all th, .ct-laa-all td { font-weight: 700; border-top: 1px solid color-mix(in srgb, currentColor 25%, transparent); }
+
+.brain-slot { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 4px 12px; border: 1px solid color-mix(in srgb, currentColor 30%, transparent); border-radius: 8px; cursor: pointer; }
+.brain-slot[data-chosen="true"] { border-style: solid; border-color: var(--accent, #0ea5e9); border-width: 2px; }
+.brain-slot:focus-within { outline: 2px solid currentColor; }
+.brain-region { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
