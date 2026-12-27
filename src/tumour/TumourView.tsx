@@ -7,6 +7,7 @@ import type { Lang, Translate } from "../i18n";
 import { outline } from "../result/InfluenceOverlay";
 import { CUT, marked, region } from "./image";
 import { CLASS_COLOURS, TumourPanel, type TumourState } from "./TumourPanel";
+import { sampleUrl, type Sample } from "./TumourSamples";
 import type { TumourResponse } from "./types";
 import "./tumour.css";
 
@@ -16,11 +17,12 @@ const DRAWN = 448;
 interface Props {
   t: Translate;
   lang: Lang;
-  file: File;
+  /** The visitor's own picture, or the name of a shipped sample. */
+  source: File | Sample;
   onAnother(): void;
 }
 
-export function TumourView({ t, lang, file, onAnother }: Props) {
+export function TumourView({ t, lang, source, onAnother }: Props) {
   const picture = useRef<HTMLCanvasElement>(null);
   const marks = useRef<HTMLCanvasElement>(null);
   const [state, setState] = useState<TumourState>({ phase: "busy" });
@@ -32,6 +34,12 @@ export function TumourView({ t, lang, file, onAnother }: Props) {
     setState({ phase: "busy" });
     for (const canvas of [picture.current, marks.current]) canvas?.getContext("2d")?.clearRect(0, 0, DRAWN, DRAWN);
     void (async () => {
+      let file: File;
+      if (typeof source === "string") {
+        const answer = await fetch(sampleUrl(source));
+        if (!answer.ok) return fail("corrupt");
+        file = new File([await answer.blob()], `${source}.jpg`, { type: "image/jpeg" });
+      } else file = source;
       if (file.size > MAX_FILE_BYTES) return fail("file_too_large");
       if (!(await isSupportedImage(file))) return fail("unsupported_type");
       const bitmap = await createImageBitmap(file);
@@ -59,7 +67,7 @@ export function TumourView({ t, lang, file, onAnother }: Props) {
       gone = true;
       worker?.terminate();
     };
-  }, [file]);
+  }, [source]);
 
   return (
     <div className="bench">
@@ -76,7 +84,7 @@ export function TumourView({ t, lang, file, onAnother }: Props) {
         </p>
       </div>
       <section className="ct-side">
-        <TumourPanel t={t} lang={lang} state={state} />
+        <TumourPanel t={t} lang={lang} state={state} sample={typeof source === "string" ? source : undefined} />
         <Button onClick={onAnother}>
           <ImageUp size={18} aria-hidden="true" /> {t("drop.another")}
         </Button>

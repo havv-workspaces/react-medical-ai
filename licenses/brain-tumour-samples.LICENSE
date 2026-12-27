@@ -1,0 +1,10 @@
+Sample T1 slices (public/samples/tumour/glioma.jpg, meningioma.jpg, pituitary.jpg)
+
+From BRISC 2025 by its authors, https://zenodo.org/records/17524350, classification task, test split:
+brisc2025_test_00001_gl_ax_t1.jpg, brisc2025_test_00255_me_ax_t1.jpg, brisc2025_test_00701_pi_ax_t1.jpg.
+They are the first test file of each kind by name; none was picked for how the model does on it.
+
+Licence: Creative Commons Attribution 4.0 International, https://creativecommons.org/licenses/by/4.0/
+Changes: none; the files were renamed.
+
+BRISC is put together from earlier data sets, not all of which state a licence.

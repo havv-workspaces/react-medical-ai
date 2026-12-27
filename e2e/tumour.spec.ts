@@ -40,6 +40,27 @@ test.describe("tumour type from one slice", () => {
     expect(bad).toEqual([]);
   });
 
+  test("a sample slice is labelled, scored and credited", async ({ page, baseURL }) => {
+    test.setTimeout(180_000);
+    const bad = watch(page, baseURL!);
+    await page.goto("/#brain");
+    await page.getByTestId("tumour-sample-glioma").click();
+    const result = page.getByTestId("tumour-result");
+    await expect(result).toBeVisible({ timeout: 120_000 });
+    await expect(result).toHaveAttribute("data-top", "glioma");
+    await expect(result).toContainText("Ảnh mẫu từ BRISC 2025, CC BY 4.0.");
+    expect(await drawn(page)).toBeGreaterThan(200);
+    // the whole slice is on the stage, on a short screen too
+    await page.setViewportSize({ width: 1280, height: 720 });
+    const stage = (await page.locator(".ct-stage").boundingBox())!;
+    const slice = (await page.getByTestId("tumour-outline").boundingBox())!;
+    expect(slice.y).toBeGreaterThanOrEqual(stage.y);
+    expect(slice.y + slice.height).toBeLessThanOrEqual(stage.y + stage.height + 0.5);
+    expect(slice.width).toBeCloseTo(slice.height, 0);
+    await page.screenshot({ path: test.info().outputPath("sample.png") });
+    expect(bad).toEqual([]);
+  });
+
   test("BRISC test slices: the type, the scores Python gave and an outline", async ({ page, baseURL }, info) => {
     test.skip(!existsSync(`${local}/scores.json`), "no local reference slices");
     test.setTimeout(300_000);

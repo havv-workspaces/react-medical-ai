@@ -18,6 +18,14 @@ describe("the tumour type panel", () => {
     expect(render({ phase: "done", scores: [0.01, 0.01, 0.01, 0.97] })).not.toContain(t("tumour.edge"));
   });
 
+  it("says which kind a sample slice is and where it is from, and only for a sample", () => {
+    const done: TumourState = { phase: "done", scores: [0.07, 0.15, 0.02, 0.76] };
+    const html = renderToStaticMarkup(<TumourPanel t={t} lang="vi" state={done} sample="meningioma" />);
+    expect(html).toContain(t("tumour.sample_label", { name: t("tumour.meningioma") }));
+    expect(html).toContain(t("tumour.sample_credit"));
+    expect(render(done)).not.toContain("Ảnh mẫu");
+  });
+
   it("says why it did not run", () => {
     expect(render({ phase: "failed", code: "not_grayscale" })).toContain(t("tumour.colour"));
     expect(render({ phase: "failed", code: "model_unavailable" })).toContain(t("tumour.unavailable"));

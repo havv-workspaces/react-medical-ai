@@ -3,6 +3,7 @@ import { TriangleAlert } from "lucide-react";
 import { COLOURS } from "../result/InfluenceOverlay";
 import { formatScore, type Lang, type Translate } from "../i18n";
 import { CLASSES, marked } from "./image";
+import type { Sample } from "./TumourSamples";
 import type { TumourErrorCode } from "./types";
 
 export type TumourState = { phase: "busy" } | { phase: "done"; scores: number[] } | { phase: "failed"; code: TumourErrorCode };
@@ -19,7 +20,7 @@ const failure = (code: TumourErrorCode) =>
         ? "tumour.failed"
         : "tumour.unreadable";
 
-export function TumourPanel({ t, lang, state }: { t: Translate; lang: Lang; state: TumourState }) {
+export function TumourPanel({ t, lang, state, sample }: { t: Translate; lang: Lang; state: TumourState; sample?: Sample }) {
   if (state.phase === "busy") return <p role="status">{t("tumour.working")}</p>;
   if (state.phase === "failed")
     return (
@@ -33,6 +34,7 @@ export function TumourPanel({ t, lang, state }: { t: Translate; lang: Lang; stat
   const outlined = marked(scores);
   return (
     <div className="ct-group" data-testid="tumour-result" data-top={top}>
+      {sample && <p className="ct-note">{t("tumour.sample_label", { name: t(`tumour.${sample}`) })}</p>}
       <h3>{t("tumour.title")}</h3>
       {CLASSES.map((name, i) => (
         <p className="brain-region" key={name}>
@@ -50,6 +52,7 @@ export function TumourPanel({ t, lang, state }: { t: Translate; lang: Lang; stat
         <span>{t("tumour.caution")}</span>
       </p>
       <p>{t("tumour.terms")}</p>
+      {sample && <p className="ct-credit">{t("tumour.sample_credit")}</p>}
     </div>
   );
 }

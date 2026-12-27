@@ -15,6 +15,7 @@ import { rasView } from "../lobes/grid";
 import { BrainPanel, failureText, type Ai } from "./BrainPanel";
 import { findTumour } from "./client";
 import { checkNotices, checkScans, SEQUENCES, type Sequence } from "./grid";
+import { TumourSamples, type Sample } from "../tumour/TumourSamples";
 import { TumourView } from "../tumour/TumourView";
 import { codeOf } from "./run";
 import { showing } from "./show";
@@ -63,7 +64,7 @@ export default function BrainPage({ t, lang, onViewing, onNeedGpu, onGpuFree }: 
   const [parts, setParts] = useState([true, true, true, true, true, true]);
   const [supported, setSupported] = useState(true);
   /** One T1 slice, asked for its tumour type: its own view, in place of the four scans. */
-  const [slice, setSlice] = useState<File | null>(null);
+  const [slice, setSlice] = useState<File | Sample | null>(null);
   const [lost, setLost] = useState(false);
   /** The viewer stays closed a moment after a run: the card's memory comes back late. */
   const [settling, setSettling] = useState(false);
@@ -215,7 +216,7 @@ export default function BrainPage({ t, lang, onViewing, onNeedGpu, onGpuFree }: 
   const volume = state.phase === "ready" ? state.volumes[SEQUENCES.indexOf(channel)]! : null;
   const patch = (change: Partial<Controls>) => setControls((c) => c && { ...c, ...change });
 
-  if (slice) return <TumourView t={t} lang={lang} file={slice} onAnother={() => setSlice(null)} />;
+  if (slice) return <TumourView t={t} lang={lang} source={slice} onAnother={() => setSlice(null)} />;
 
   return (
     <div className="bench">
@@ -249,6 +250,7 @@ export default function BrainPage({ t, lang, onViewing, onNeedGpu, onGpuFree }: 
                   {SLOTS.some((s) => files[s]) && <p>{t("brain.missing", { names: SLOTS.filter((s) => !files[s]).map((s) => t(`brain.${s}`)).join(", ") })}</p>}
                   <b>{t("tumour.title")}</b>
                   <p>{t("tumour.files")}</p>
+                  <TumourSamples t={t} onPick={setSlice} />
                   <label className="brain-slot">
                     <FileUp size={18} aria-hidden="true" /> {t("tumour.open")}
                     <input type="file" accept="image/png,image/jpeg" className="sr-only" data-testid="tumour-file" onChange={(e) => setSlice(e.target.files?.[0] ?? null)} />
