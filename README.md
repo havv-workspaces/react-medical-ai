@@ -1,6 +1,8 @@
 # medical-ai (web)
 
-Drop a chest X-ray and see 18 model scores and an influence map, computed on your own device. The image is not sent
+Drop a chest X-ray and see 18 model scores, computed on your own device. For each finding over the threshold the edge of
+where the model looked can be drawn in a colour of its own (the three highest at first); it is not the outline of a
+lesion, and it can fall outside the lungs. The image is not sent
 anywhere.
 
 A chatbot answers questions about lung and heart findings, in Vietnamese, with its sources. The server gets your question,

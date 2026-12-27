@@ -1,9 +1,13 @@
-// The model's influence map (7×7, 0..1) drawn over the part of the image the model saw, and nowhere else.
+// The edge of where a finding's influence map (7×7, 0..1) is strong, over the part of the image the model saw and
+// nowhere else. One colour per finding, so that several can be told apart.
 import { useEffect, useRef } from "react";
 import type { CxrCrop } from "../cxr/types";
 
-const SIZE = 224;
-const MAX_ALPHA = 0.62;
+const SIZE = 448;
+/** Of the cleared and rescaled map: inside this is the region whose edge is drawn. */
+const EDGE = 0.55;
+/** How thick the line is, in canvas pixels. */
+const LINE = 3;
 
 const FLOOR = 0.12;
 
@@ -34,31 +38,52 @@ export function influence(map: Float32Array, from: number, to: number): Float32A
   return out;
 }
 
-/** One amber colour (yellow to red would read as "red is disease"), clear where the value is 0. */
-export function heatmap(values: Float32Array): Uint8ClampedArray<ArrayBuffer> {
-  const rgba = new Uint8ClampedArray(values.length * 4);
-  values.forEach((v, i) => rgba.set([251, 191, 36, 255 * MAX_ALPHA * v], i * 4));
+export type Colour = readonly [number, number, number];
+
+/** By model output index (approved in the colour demo). */
+export const COLOURS: readonly Colour[] = [
+  [230, 25, 75], [60, 180, 75], [255, 225, 25], [67, 99, 216], [245, 130, 49], [145, 30, 180],
+  [66, 212, 244], [240, 50, 230], [191, 239, 69], [250, 190, 212], [70, 153, 144], [220, 190, 255],
+  [154, 99, 36], [255, 250, 200], [128, 0, 0], [170, 255, 195], [128, 128, 0], [255, 216, 177],
+];
+
+/** The pixels of the region that lie within LINE of its outside; off the picture counts as outside. */
+export function outline(values: Float32Array, size: number, [r, g, b]: Colour): Uint8ClampedArray<ArrayBuffer> {
+  const rgba = new Uint8ClampedArray(size * size * 4);
+  const inside = (x: number, y: number) => x >= 0 && y >= 0 && x < size && y < size && values[y * size + x]! >= EDGE;
+  for (let y = 0; y < size; y++)
+    for (let x = 0; x < size; x++) {
+      if (!inside(x, y)) continue;
+      for (let d = 1; d <= LINE; d++) {
+        if (inside(x - d, y) && inside(x + d, y) && inside(x, y - d) && inside(x, y + d)) continue;
+        rgba.set([r, g, b, 255], (y * size + x) * 4);
+        break;
+      }
+    }
   return rgba;
 }
 
 interface Props {
+  id: string;
+  colour: Colour;
   map: Float32Array;
   crop: CxrCrop;
   width: number;
   height: number;
 }
 
-export function InfluenceOverlay({ map, crop, width, height }: Props) {
+export function InfluenceOverlay({ id, colour, map, crop, width, height }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
-    canvas.current?.getContext("2d")?.putImageData(new ImageData(heatmap(influence(map, Math.sqrt(map.length), SIZE)), SIZE, SIZE), 0, 0);
-  }, [map]);
+    canvas.current?.getContext("2d")?.putImageData(new ImageData(outline(influence(map, Math.sqrt(map.length), SIZE), SIZE, colour), SIZE, SIZE), 0, 0);
+  }, [map, colour]);
   const percent = (part: number, whole: number) => `${(part * 100) / whole}%`;
   return (
     <canvas
       ref={canvas}
       className="overlay"
       data-testid="overlay"
+      data-id={id}
       aria-hidden="true"
       width={SIZE}
       height={SIZE}

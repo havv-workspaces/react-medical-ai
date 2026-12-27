@@ -8,7 +8,7 @@ const run = (...actions: Action[]): State => actions.reduce(reducer, initialStat
 describe("screen state", () => {
   it("goes from a chosen file to a result, with the highest score selected and the overlay on", () => {
     const state = run({ type: "start", job: 1 }, { type: "progress", job: 1, progress: { stage: "infer" } }, { type: "done", job: 1, result });
-    expect(state).toMatchObject({ phase: "done", selected: 1, overlay: true });
+    expect(state).toMatchObject({ phase: "done", selected: 1, shown: [1] });
   });
 
   it("second drop wins: news of the first job changes nothing", () => {
@@ -22,24 +22,37 @@ describe("screen state", () => {
     }
   });
 
-  it("a new file drops the old result and turns the overlay off again", () => {
+  it("a new file drops the old result and its regions", () => {
     const state = run({ type: "start", job: 1 }, { type: "done", job: 1, result }, { type: "overlay", on: true }, { type: "start", job: 2 });
-    expect(state).toMatchObject({ phase: "working", overlay: false });
+    expect(state).toMatchObject({ phase: "working", shown: [] });
     expect(state).not.toHaveProperty("result");
   });
 
-  it("choosing a finding turns the overlay on above the threshold and off below it", () => {
-    const done = run({ type: "start", job: 1 }, { type: "done", job: 1, result });
-    const low = reducer(done, { type: "select", index: 2 });
-    expect(low).toMatchObject({ selected: 2, overlay: false });
-    // the reader may still ask for it
-    expect(reducer(low, { type: "overlay", on: true })).toMatchObject({ selected: 2, overlay: true });
-    expect(reducer(low, { type: "select", index: 1 })).toMatchObject({ selected: 1, overlay: true });
+  const many = { scores: [0.51, 0.9, 0.2, 0.6, 0.55].map((score, i) => ({ id: `f${i}`, score, above: score >= 0.5 })) } as unknown as CxrResult;
+  const scored = () => run({ type: "start", job: 1 }, { type: "done", job: 1, result: many });
+
+  it("draws the three highest findings above the threshold at first", () => {
+    expect(scored()).toMatchObject({ selected: 1, shown: [1, 3, 4] });
   });
 
-  it("leaves the overlay off when even the highest score is below the threshold", () => {
+  it("adds a chosen finding above the threshold, never one below it", () => {
+    expect(reducer(scored(), { type: "select", index: 0 })).toMatchObject({ selected: 0, shown: [1, 3, 4, 0] });
+    const low = reducer(scored(), { type: "select", index: 2 });
+    expect(low).toMatchObject({ selected: 2, shown: [1, 3, 4] });
+    // the reader may still ask for it
+    expect(reducer(low, { type: "overlay", on: true })).toMatchObject({ shown: [1, 3, 4, 2] });
+  });
+
+  it("switches one region at a time", () => {
+    const off = reducer(scored(), { type: "overlay", on: false });
+    expect(off).toMatchObject({ selected: 1, shown: [3, 4] });
+    expect(reducer(off, { type: "toggle", index: 3 })).toMatchObject({ selected: 1, shown: [4] });
+    expect(reducer(off, { type: "toggle", index: 0 })).toMatchObject({ shown: [3, 4, 0] });
+  });
+
+  it("draws nothing when even the highest score is below the threshold", () => {
     const quiet = { scores: [{ id: "a", score: 0.1, above: false }, { id: "b", score: 0.49, above: false }] } as unknown as CxrResult;
-    expect(run({ type: "start", job: 1 }, { type: "done", job: 1, result: quiet })).toMatchObject({ selected: 1, overlay: false });
+    expect(run({ type: "start", job: 1 }, { type: "done", job: 1, result: quiet })).toMatchObject({ selected: 1, shown: [] });
   });
 
   it("asks before scoring an opened film, and only for the newest file", () => {

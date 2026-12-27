@@ -11,7 +11,8 @@ import type { CxrErrorCode, CxrProgress } from "./cxr/types";
 import { ConfirmFilm } from "./film/ConfirmFilm";
 import { createFilmOpener, isDicom } from "./film/open";
 import { detectLang, findingName, makeT, saveLang, type Lang, type Translate } from "./i18n";
-import { InfluenceOverlay } from "./result/InfluenceOverlay";
+import { COLOURS, InfluenceOverlay } from "./result/InfluenceOverlay";
+import { Layers } from "./result/Layers";
 import { ReadOut } from "./result/ReadOut";
 import { ResultPanel } from "./result/ResultPanel";
 import { initialState, reducer, retryable } from "./state";
@@ -230,7 +231,7 @@ export default function App() {
                   {image && (
                     <div className="frame" style={frame}>
                       <img src={image.url} alt={t("image.alt")} />
-                      {result && state.overlay && <InfluenceOverlay map={result.maps[state.selected]!} crop={result.crop} width={result.width} height={result.height} />}
+                      {result && state.shown.map((i) => <InfluenceOverlay key={i} id={result.scores[i]!.id} colour={COLOURS[i]!} map={result.maps[i]!} crop={result.crop} width={result.width} height={result.height} />)}
                     </div>
                   )}
                   {state.phase === "working" && (
@@ -252,7 +253,8 @@ export default function App() {
             <p className="sr-only" role="status">
               {state.phase === "working" && progressText(t, state.progress)}
             </p>
-            {result && <ReadOut t={t} lang={lang} score={result.scores[state.selected]!} overlay={state.overlay} onOverlay={(on) => dispatch({ type: "overlay", on })} onPick={pick} />}
+            {result && <ReadOut t={t} lang={lang} score={result.scores[state.selected]!} overlay={state.shown.includes(state.selected)} onOverlay={(on) => dispatch({ type: "overlay", on })} onPick={pick} />}
+            {result && <Layers t={t} lang={lang} scores={result.scores} shown={state.shown} onToggle={(index) => dispatch({ type: "toggle", index })} />}
             <p className="local">
               <Monitor size={20} aria-hidden="true" />
               <span>{t("local_only")}</span>
