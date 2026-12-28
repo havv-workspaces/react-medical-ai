@@ -89,7 +89,7 @@ describe("createCxrClient", () => {
   it("warms a worker that the next file then uses", async () => {
     const { cxr, workers } = client();
     cxr.warm();
-    expect(workers[0]!.warms).toEqual([{ type: "warm", forceWasm: false }]);
+    expect(workers[0]!.warms).toEqual([{ type: "warm", forceWasm: false, anyKind: false }]);
     void cxr.analyse(file(PNG), () => undefined).catch(() => undefined);
     await tick();
     expect(workers).toHaveLength(1);

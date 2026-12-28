@@ -4,6 +4,8 @@ import type { AnalyseRequest, CxrErrorCode, CxrProgress, CxrResponse, CxrResult,
 
 /** Only the e2e build reads `?backend=wasm`; the production build drops the branch. */
 export const forceWasm = () => import.meta.env.MODE === "e2e" && new URLSearchParams(location.search).get("backend") === "wasm";
+/** Only the e2e build: its made-up pictures are no films (e2e/fixtures.ts sets it). */
+export const anyKind = () => import.meta.env.MODE === "e2e" && localStorage.getItem("any-kind") === "1";
 
 export const MAX_FILE_BYTES = 30 * 1024 * 1024;
 
@@ -34,7 +36,7 @@ async function refusal(file: File, derived: boolean): Promise<CxrErrorCode | nul
   }
 }
 
-export function createCxrClient(spawn: () => Worker, options: { forceWasm?: boolean } = {}) {
+export function createCxrClient(spawn: () => Worker, options: { forceWasm?: boolean; anyKind?: boolean } = {}) {
   let worker: Worker | null = null;
   let current: Job | null = null;
   let jobs = 0;
@@ -87,7 +89,7 @@ export function createCxrClient(spawn: () => Worker, options: { forceWasm?: bool
           if (code) return settle(id)?.reject(new Error(code));
           try {
             worker ??= start();
-            const request: AnalyseRequest = { id, file, forceWasm: options.forceWasm ?? false };
+            const request: AnalyseRequest = { id, file, forceWasm: options.forceWasm ?? false, anyKind: options.anyKind ?? false };
             worker.postMessage(request);
           } catch {
             stop();
@@ -105,7 +107,7 @@ export function createCxrClient(spawn: () => Worker, options: { forceWasm?: bool
       if (released) return;
       try {
         worker ??= start();
-        const request: WarmRequest = { type: "warm", forceWasm: options.forceWasm ?? false };
+        const request: WarmRequest = { type: "warm", forceWasm: options.forceWasm ?? false, anyKind: options.anyKind ?? false };
         worker.postMessage(request);
       } catch {
         stop();

@@ -46,6 +46,13 @@ describe("analyseImage", () => {
     expect(stages).toEqual(["prepare", "infer"]);
   });
 
+  it("a picture of the wrong kind is never scored", async () => {
+    let asked = 0;
+    const wrong = deps({ kind: async () => Promise.reject(new Error("wrong_kind")), infer: async () => (asked++, new Float32Array(900)) });
+    await expect(analyseImage(file, wrong, () => undefined)).rejects.toThrow("wrong_kind");
+    expect(asked).toBe(0);
+  });
+
   it("unknown_error_becomes_inference_failed", async () => {
     const boom = deps({ infer: async () => Promise.reject(new Error("Kernel panic in /secret/path/op.cc")) });
     await expect(analyseImage(file, boom, () => undefined)).rejects.toThrow(/^inference_failed$/);

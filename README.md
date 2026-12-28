@@ -75,7 +75,8 @@ score (0.50 is the threshold) and outlines what most influenced it, which is not
 - Model: `bone-fracture`, DenseNet121 trained on FracAtlas (CC BY 4.0) by `python-medical-ai` (`training/bone/`), 14 MB, FP16.
 - Test split (607 films, scored once): AUROC 0.907 (95% interval 0.869 to 0.941), 94 of 110 fractures found, false alarms on
   130 of 497. Details and limits: `MODELS.md` in `python-medical-ai`.
-- It cannot tell whether a picture is a bone film: a coloured one is refused, any other still gets a score.
+- `film-kind` (MobileNetV2, 4.5 MB) looks first, here and in the chest section: a picture that is not the section's kind of film is
+  refused, not scored. On its test pictures: 0 of 877 films refused wrongly, 1 of 540 other pictures let through.
 - `src/cxr/serve.ts` is the worker body it shares with the chest section.
 
 ## Brain MRI: tumour regions (experimental)

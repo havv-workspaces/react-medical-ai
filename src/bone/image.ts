@@ -10,17 +10,21 @@ export const THRESHOLD = 0.07585818002124355;
 const STORED = 256;
 const LONGEST = 4;
 
+/** Padded to a square, scaled to 256 and then to 224: also how the kind model takes any film. */
+export function filmInput(rgba: Uint8Array | Uint8ClampedArray, width: number, height: number): Float32Array {
+  const { pixels, side } = squareGray(rgba, width, height);
+  return Float32Array.from(resize(Uint8Array.from(resize(pixels, side, STORED)), STORED, SIZE), (v) => (v / 255 - 0.449) / 0.226);
+}
+
 export function prepareBone(rgba: Uint8Array | Uint8ClampedArray, width: number, height: number): { input: Float32Array; crop: CxrCrop } {
   const [short, long] = [Math.min(width, height), Math.max(width, height)];
   if (short < SIZE) throw new Error("too_small");
   if (long > LONGEST * short) throw new Error("bad_aspect");
   for (let i = 3; i < rgba.length; i += 4) if (rgba[i] !== 255) throw new Error("transparent");
-  const { pixels, side } = squareGray(rgba, width, height);
-  const stored = Uint8Array.from(resize(pixels, side, STORED));
   return {
-    input: Float32Array.from(resize(stored, STORED, SIZE), (v) => (v / 255 - 0.449) / 0.226),
+    input: filmInput(rgba, width, height),
     // the square in picture coordinates: it starts outside the picture where it was padded
-    crop: { x: 0 - ((side - width) >> 1), y: 0 - ((side - height) >> 1), side },
+    crop: { x: 0 - ((long - width) >> 1), y: 0 - ((long - height) >> 1), side: long },
   };
 }
 

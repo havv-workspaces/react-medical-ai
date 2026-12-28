@@ -1,5 +1,5 @@
 export const CXR_ERROR_CODES = [
-  "unsupported_type", "file_too_large", "too_many_pixels", "too_small", "bad_aspect", "not_grayscale",
+  "unsupported_type", "file_too_large", "too_many_pixels", "too_small", "bad_aspect", "not_grayscale", "wrong_kind",
   "transparent", "blank", "corrupt", "model_unavailable", "model_corrupt", "inference_failed",
   "dicom_not_xray", "dicom_raw", "dicom_lateral", "dicom_not_chest", "dicom_multi_frame", "dicom_compression", "decoder_unavailable",
 ] as const;
@@ -38,12 +38,15 @@ export interface AnalyseRequest {
   file: File;
   /** Test builds only: run on the CPU even where WebGPU exists. */
   forceWasm: boolean;
+  /** Test builds only: score a made-up picture that is no film. */
+  anyKind: boolean;
 }
 
 /** Fetch the runtime and the model ahead of the file. */
 export interface WarmRequest {
   type: "warm";
   forceWasm: boolean;
+  anyKind: boolean;
 }
 
 export type CxrRequest = AnalyseRequest | WarmRequest;

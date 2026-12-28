@@ -61,12 +61,17 @@ export function colouredPhoto(): Buffer {
 
 export const file = (name: string, buffer: Buffer) => ({ name, mimeType: "image/png", buffer });
 
+/** The made-up pictures are no films: the e2e build then skips the check of the kind (gate.spec.ts tests it). */
+export const anyKind = (page: Page) => page.evaluate(() => localStorage.setItem("any-kind", "1"));
+
 export async function choose(page: Page, name: string, buffer: Buffer): Promise<void> {
+  await anyKind(page);
   await page.getByTestId("file-input").setInputFiles(file(name, buffer));
 }
 
 /** A real drop event on the window. */
 export async function drop(page: Page, name: string, buffer: Buffer): Promise<void> {
+  await anyKind(page);
   const data = await page.evaluateHandle(
     ([b64, fileName]) => {
       const transfer = new DataTransfer();
@@ -93,6 +98,7 @@ export function dicomExport(name: string): Buffer {
 }
 
 export async function chooseDicom(page: Page, name: string, buffer: Buffer): Promise<void> {
+  await anyKind(page);
   await page.getByTestId("file-input").setInputFiles({ name, mimeType: "application/dicom", buffer });
 }
 

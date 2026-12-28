@@ -3,7 +3,7 @@ import { Button } from "@workspaces/shared";
 import { ImageUp, Monitor, RotateCcw, TriangleAlert } from "lucide-react";
 import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { DropZone } from "../components/DropZone";
-import { createCxrClient, forceWasm } from "../cxr/client";
+import { anyKind, createCxrClient, forceWasm } from "../cxr/client";
 import { progressText } from "../cxr/progress";
 import { codeOf } from "../cxr/run";
 import type { CxrErrorCode } from "../cxr/types";
@@ -23,14 +23,14 @@ interface Props {
   onGpuFree(): void;
 }
 
-const failure = (code: CxrErrorCode) => (code === "bad_aspect" || code === "unsupported_type" ? (`bone.${code}` as const) : (`error.${code}` as const));
+const failure = (code: CxrErrorCode) => (code === "bad_aspect" || code === "wrong_kind" || code === "unsupported_type" ? (`bone.${code}` as const) : (`error.${code}` as const));
 
 export default function BonePage({ t, lang, onViewing, onNeedGpu, onGpuFree }: Props) {
   const [state, dispatch] = useReducer(reducer, initialState);
   const [image, setImage] = useState<{ file: File; url: string } | null>(null);
   const jobs = useRef(0);
   const picker = useRef<{ pick(): void; focus(): void }>(null);
-  const client = useMemo(() => createCxrClient(() => new Worker(new URL("./bone.worker.ts", import.meta.url), { type: "module" }), { forceWasm: forceWasm() }), []);
+  const client = useMemo(() => createCxrClient(() => new Worker(new URL("./bone.worker.ts", import.meta.url), { type: "module" }), { forceWasm: forceWasm(), anyKind: anyKind() }), []);
 
   useEffect(
     () => () => {

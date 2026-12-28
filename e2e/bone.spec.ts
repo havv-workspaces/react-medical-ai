@@ -37,6 +37,8 @@ test.describe("bone X-ray", () => {
     context.on("request", (r) => requests.push(r));
     page.on("console", (m) => logged.push(m.text()));
     page.on("pageerror", (e) => logged.push(e.message));
+    // a gradient is no film: see anyKind in fixtures.ts
+    await page.addInitScript(() => localStorage.setItem("any-kind", "1"));
     await page.goto("/#bone");
     await expect(bone(page).getByText("Chỉ nhận biết: dấu hiệu gãy xương")).toBeVisible();
     await give(page, "patient-nguyen-van-a.jpg", "image/jpeg", await turned(page));

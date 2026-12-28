@@ -5,7 +5,7 @@ import { lazy, Suspense, useEffect, useMemo, useReducer, useRef, useState, useSy
 import { Disclaimer } from "./components/Disclaimer";
 import { DropZone } from "./components/DropZone";
 import { Header } from "./components/Header";
-import { createCxrClient, forceWasm, type CxrClient } from "./cxr/client";
+import { anyKind, createCxrClient, forceWasm, type CxrClient } from "./cxr/client";
 import { progressText } from "./cxr/progress";
 import { codeOf } from "./cxr/run";
 import type { CxrErrorCode } from "./cxr/types";
@@ -63,7 +63,7 @@ const reclaimGpu = () => client?.reclaim();
 
 // one worker for the page's life (module level: StrictMode's double effects must not close it)
 let client: CxrClient | undefined;
-const cxr = () => (client ??= createCxrClient(spawn, { forceWasm: forceWasm() }));
+const cxr = () => (client ??= createCxrClient(spawn, { forceWasm: forceWasm(), anyKind: anyKind() }));
 
 const spawn = () => new Worker(new URL("./cxr/cxr.worker.ts", import.meta.url), { type: "module" });
 

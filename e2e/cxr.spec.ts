@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { choose, colouredPhoto, drop, synthetic } from "./fixtures";
+import { anyKind, choose, colouredPhoto, drop, synthetic } from "./fixtures";
 
 const rows = "[data-testid=score-row]";
 const colourText = "Ảnh có màu nên không giống phim X-quang gốc.";
@@ -42,6 +42,7 @@ test("keyboard only: from the drop zone to the overlay toggle", async ({ page })
   await zone.focus();
   const chooser = page.waitForEvent("filechooser");
   await page.keyboard.press("Enter");
+  await anyKind(page);
   await (await chooser).setFiles({ name: "film.png", mimeType: "image/png", buffer: synthetic().png });
   await expect(page.locator(rows)).toHaveCount(6);
   await expect(page.getByTestId("overlay").first()).toBeVisible();
@@ -90,6 +91,7 @@ test.describe("while the model never arrives", () => {
     await zone.focus();
     const chooser = page.waitForEvent("filechooser");
     await page.keyboard.press("Enter");
+    await anyKind(page);
     await (await chooser).setFiles({ name: "film.png", mimeType: "image/png", buffer: synthetic().png });
     await expect(page.getByRole("button", { name: "Chọn ảnh khác" })).toBeVisible();
     expect(await page.evaluate(() => document.activeElement?.classList.contains("stage"))).toBe(true);

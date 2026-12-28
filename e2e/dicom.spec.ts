@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { choose, chooseDicom, dicom, dicomExport, drop, synthetic } from "./fixtures";
+import { anyKind, choose, chooseDicom, dicom, dicomExport, drop, synthetic } from "./fixtures";
 
 const rows = "[data-testid=score-row]";
 const question = "Đây có phải phim ngực thẳng, đúng chiều và không bị lật?";
@@ -77,6 +77,7 @@ test("keyboard only: focus is on the question, and Tab then Enter scores", async
   await zone.focus();
   const chooser = page.waitForEvent("filechooser");
   await page.keyboard.press("Enter");
+  await anyKind(page);
   await (await chooser).setFiles({ name: "film.dcm", mimeType: "application/dicom", buffer: dicom("plain12") });
   await expect(ask(page)).toBeFocused();
   await page.keyboard.press("Tab");
