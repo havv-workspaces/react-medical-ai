@@ -2,6 +2,9 @@
 // and only ever delivers the newest job: an older one is rejected with AbortError.
 import type { AnalyseRequest, CxrErrorCode, CxrProgress, CxrResponse, CxrResult, WarmRequest } from "./types";
 
+/** Only the e2e build reads `?backend=wasm`; the production build drops the branch. */
+export const forceWasm = () => import.meta.env.MODE === "e2e" && new URLSearchParams(location.search).get("backend") === "wasm";
+
 export const MAX_FILE_BYTES = 30 * 1024 * 1024;
 
 interface Job {

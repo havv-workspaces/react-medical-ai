@@ -1,0 +1,2 @@
+.bone-board { display: grid; gap: 12px; }
+.bone-board > * { margin: 0; }

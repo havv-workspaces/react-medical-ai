@@ -67,6 +67,17 @@ The viewer:
 - Sample CTs: built by the Python repo (`samples/make.py`), pinned in `samples.lock`, credits in `licenses/`.
   Synthetic test scans: `e2e/ct/make.py` (command in its header).
 
+## Bone X-ray: signs of a fracture (experimental)
+
+A section of its own (`#bone`), on phones too. One PNG, JPEG or WebP film of a hand, leg, hip or shoulder; the page gives one
+score (0.50 is the threshold) and outlines what most influenced it, which is not the place of the fracture.
+
+- Model: `bone-fracture`, DenseNet121 trained on FracAtlas (CC BY 4.0) by `python-medical-ai` (`training/bone/`), 14 MB, FP16.
+- Test split (607 films, scored once): AUROC 0.907 (95% interval 0.869 to 0.941), 94 of 110 fractures found, false alarms on
+  130 of 497. Details and limits: `MODELS.md` in `python-medical-ai`.
+- It cannot tell whether a picture is a bone film: a coloured one is refused, any other still gets a score.
+- `src/cxr/serve.ts` is the worker body it shares with the chest section.
+
 ## Brain MRI: tumour regions (experimental)
 
 A section of its own (`#brain`), computers only, on WebGPU as above. It takes four NIfTI files (T1, T1 with contrast,

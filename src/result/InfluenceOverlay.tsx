@@ -70,13 +70,18 @@ interface Props {
   crop: CxrCrop;
   width: number;
   height: number;
+  /** How the map is enlarged (peak 1) and cut, where a model was measured another way. */
+  region?: (map: Float32Array, size: number) => Float32Array;
+  edge?: number;
 }
 
-export function InfluenceOverlay({ id, colour, map, crop, width, height }: Props) {
+const smooth = (map: Float32Array, size: number) => influence(map, Math.sqrt(map.length), size);
+
+export function InfluenceOverlay({ id, colour, map, crop, width, height, region = smooth, edge = EDGE }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
-    canvas.current?.getContext("2d")?.putImageData(new ImageData(outline(influence(map, Math.sqrt(map.length), SIZE), SIZE, colour), SIZE, SIZE), 0, 0);
-  }, [map, colour]);
+    canvas.current?.getContext("2d")?.putImageData(new ImageData(outline(region(map, SIZE), SIZE, colour, edge), SIZE, SIZE), 0, 0);
+  }, [map, colour, region, edge]);
   const percent = (part: number, whole: number) => `${(part * 100) / whole}%`;
   return (
     <canvas

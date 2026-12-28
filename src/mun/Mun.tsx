@@ -10,13 +10,13 @@ export function MunBubble({ t, view, name, ct }: { t: Translate; view: MunView; 
   if (state === "walk" || (ct === "viewing" && state === "wait")) return null;
   return (
     <p className="mun-bubble" aria-hidden="true" data-off={!view.bubble || undefined}>
-      {t(state === "oops" && view.modelFailed ? "mun.stuck" : state === "wait" && ct ? (ct === "brain" ? "mun.wait_brain" : "mun.wait_ct") : `mun.${state}`, { name: name?.toLowerCase() ?? "" })}
+      {t(state === "oops" && view.modelFailed ? "mun.stuck" : state === "wait" && ct ? (ct === "brain" ? "mun.wait_brain" : ct === "bone" ? "mun.wait_bone" : "mun.wait_ct") : `mun.${state}`, { name: name?.toLowerCase() ?? "" })}
     </p>
   );
 }
 
 /** "brain": the brain MRI section waiting for scans. */
-export type CtPhase = "waiting" | "viewing" | "brain";
+export type CtPhase = "waiting" | "viewing" | "brain" | "bone";
 
 interface Props {
   t: Translate;

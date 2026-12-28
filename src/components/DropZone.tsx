@@ -10,6 +10,10 @@ interface Props {
   active?: boolean;
   /** Lets a button outside the stage open the file picker, or hand the focus to the stage. */
   ref?: Ref<{ pick(): void; focus(): void }>;
+  /** The invitation, where it is not the chest page's. */
+  title?: string;
+  hint?: string;
+  accept?: string;
   /** What the stage shows once a file was chosen; without it, the invitation to choose one. */
   children?: ReactNode;
 }
@@ -17,7 +21,7 @@ interface Props {
 const ACCEPT = "image/png,image/jpeg,image/webp,.dcm,.dicom,application/dicom";
 const hasFiles = (e: DragEvent): boolean => Array.from(e.dataTransfer?.types ?? []).includes("Files");
 
-export function DropZone({ t, onFile, active = true, ref, children }: Props) {
+export function DropZone({ t, onFile, active = true, ref, title, hint, accept = ACCEPT, children }: Props) {
   const input = useRef<HTMLInputElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const [dragging, setDragging] = useState(false);
@@ -72,7 +76,7 @@ export function DropZone({ t, onFile, active = true, ref, children }: Props) {
       <input
         ref={input}
         type="file"
-        accept={ACCEPT}
+        accept={accept}
         hidden
         tabIndex={-1}
         data-testid="file-input"
@@ -89,8 +93,8 @@ export function DropZone({ t, onFile, active = true, ref, children }: Props) {
           <i />
           <i />
           <ImageUp size={32} aria-hidden="true" />
-          <b>{t("drop.title")}</b>
-          <span>{t("drop.hint")}</span>
+          <b>{title ?? t("drop.title")}</b>
+          <span>{hint ?? t("drop.hint")}</span>
         </button>
       )}
       {dragging && <div className="dragmsg">{t("drop.active")}</div>}

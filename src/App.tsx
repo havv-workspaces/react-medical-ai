@@ -5,9 +5,10 @@ import { lazy, Suspense, useEffect, useMemo, useReducer, useRef, useState, useSy
 import { Disclaimer } from "./components/Disclaimer";
 import { DropZone } from "./components/DropZone";
 import { Header } from "./components/Header";
-import { createCxrClient, type CxrClient } from "./cxr/client";
+import { createCxrClient, forceWasm, type CxrClient } from "./cxr/client";
+import { progressText } from "./cxr/progress";
 import { codeOf } from "./cxr/run";
-import type { CxrErrorCode, CxrProgress } from "./cxr/types";
+import type { CxrErrorCode } from "./cxr/types";
 import { ConfirmFilm } from "./film/ConfirmFilm";
 import { createFilmOpener, isDicom } from "./film/open";
 import { detectLang, findingName, makeT, saveLang, type Lang, type Translate } from "./i18n";
@@ -20,16 +21,16 @@ import { initialState, reducer, retryable } from "./state";
 // its own chunk: the first paint does not wait for the chat
 const ChatPanel = lazy(() => import("./chat/ChatPanel").then((m) => ({ default: m.ChatPanel })));
 
-export type Mode = "xray" | "ct" | "brain";
+export type Mode = "xray" | "bone" | "ct" | "brain";
 
-/** The section is in the address (#ct, #brain), so that a reload and Back keep it. */
+/** The section is in the address (#bone, #ct, #brain), so that a reload and Back keep it. */
 function useMode(): [Mode, (mode: Mode) => void] {
   const mode = useSyncExternalStore(
     (changed) => {
       addEventListener("hashchange", changed);
       return () => removeEventListener("hashchange", changed);
     },
-    (): Mode => (location.hash === "#ct" ? "ct" : location.hash === "#brain" ? "brain" : "xray"),
+    (): Mode => (["bone", "ct", "brain"] as const).find((m) => location.hash === `#${m}`) ?? "xray",
     (): Mode => "xray",
   );
   return [mode, (next) => void (location.hash = next === "xray" ? "" : next)];
@@ -41,6 +42,7 @@ type CtPage = ComponentType<{ t: Translate; lang: Lang; onViewing(viewing: boole
 // load would then reject past the handler
 const loadCtPage = () => import("./ct/CtPage");
 const loadBrainPage = () => import("./brain/BrainPage");
+const loadBonePage = () => import("./bone/BonePage");
 
 /** A section's code, fetched when the section is first opened. */
 function useSection(load: () => Promise<{ default: CtPage }>, wanted: boolean) {
@@ -63,17 +65,9 @@ const reclaimGpu = () => client?.reclaim();
 let client: CxrClient | undefined;
 const cxr = () => (client ??= createCxrClient(spawn, { forceWasm: forceWasm() }));
 
-/** Only the e2e build reads `?backend=wasm`; the production build drops the branch. */
-const forceWasm = () => import.meta.env.MODE === "e2e" && new URLSearchParams(location.search).get("backend") === "wasm";
-
 const spawn = () => new Worker(new URL("./cxr/cxr.worker.ts", import.meta.url), { type: "module" });
 
 const films = createFilmOpener(() => new Worker(new URL("./film/film.worker.ts", import.meta.url), { type: "module" }));
-
-function progressText(t: Translate, progress: CxrProgress): string {
-  if (progress.stage !== "download") return t(`progress.${progress.stage}`);
-  return t("progress.download", { percent: progress.total ? Math.round((progress.loaded * 100) / progress.total) : 0 });
-}
 
 /** A file the X-ray page refused that the CT section may open. */
 const isScan = (code: CxrErrorCode, file: File | null) => code === "dicom_not_xray" || (code === "unsupported_type" && /\.(zip|nii|nii\.gz)$/i.test(file?.name ?? ""));
@@ -85,7 +79,8 @@ export default function App() {
   const [mode, setMode] = useMode();
   const ct = useSection(loadCtPage, mode === "ct");
   const brain = useSection(loadBrainPage, mode === "brain");
-  const section = mode === "brain" ? brain : ct;
+  const bone = useSection(loadBonePage, mode === "bone");
+  const section = mode === "brain" ? brain : mode === "bone" ? bone : ct;
   const [viewing, setViewing] = useState(false);
   /** What the stage shows and the model reads; `derived`: the PNG this page made from a DICOM file. */
   const [image, setImage] = useState<{ file: File; url: string; derived: boolean } | null>(null);
@@ -166,7 +161,7 @@ export default function App() {
       <Disclaimer t={t} />
       <main className="wrap">
         <div className="mode">
-          <Segmented items={(["xray", "ct", "brain"] as const).map((value) => ({ value, label: t(`mode.${value}`), lang }))} value={mode} onChange={setMode} label={t("mode.label")} />
+          <Segmented items={(["xray", "bone", "ct", "brain"] as const).map((value) => ({ value, label: t(`mode.${value}`), lang }))} value={mode} onChange={setMode} label={t("mode.label")} />
         </div>
         {mode !== "xray" &&
           (section.Page ? (
@@ -220,7 +215,7 @@ export default function App() {
                       <Button
                         onClick={() => {
                           // this button is about to be hidden with its section: the keyboard goes to the switch
-                          document.querySelector<HTMLElement>(".mode button:nth-child(2)")?.focus();
+                          document.querySelector<HTMLElement>(".mode button:nth-child(3)")?.focus();
                           setMode("ct");
                         }}
                       >
@@ -268,7 +263,7 @@ export default function App() {
         <Suspense fallback={null}>
           {mode !== "xray" ? (
             // Mun treats a scan on screen like a film being checked: no floating line over it
-            <ChatPanel t={t} lang={lang} phase={viewing ? "confirm" : "idle"} findingId={undefined} ct={viewing ? "viewing" : mode === "brain" ? "brain" : "waiting"} />
+            <ChatPanel t={t} lang={lang} phase={viewing ? "confirm" : "idle"} findingId={undefined} ct={viewing ? "viewing" : mode === "ct" ? "waiting" : mode} />
           ) : (
             <ChatPanel t={t} lang={lang} phase={state.phase} errorCode={state.phase === "error" ? state.code : undefined} findingId={result?.scores[state.selected]?.id} />
           )}
